@@ -155,10 +155,13 @@ class PanelModal(discord.ui.Modal, title="Panou de tickete"):
 
     async def on_submit(self, interaction: discord.Interaction):
         data = _ensure_panels(_data(self.guild_id))
-        p = _panel(data, "main")
-        if p is None:
+        # editeaza primul panou existent (ex. cel creat in dashboard); daca nu e niciunul, creeaza "main"
+        panels = data.setdefault("panels", [])
+        if panels:
+            p = panels[0]
+        else:
             p = {"id": "main"}
-            data["panels"].append(p)
+            panels.append(p)
         p["title"] = str(self.titlu)
         p["description"] = str(self.descriere)
         p["color"] = str(self.culoare) or "#5865f2"
@@ -447,7 +450,8 @@ class Tickets(commands.Cog):
         if not self._guard(interaction):
             return await interaction.response.send_message("Nu ai acces.", ephemeral=True)
         data = _ensure_panels(_data(interaction.guild_id))
-        await interaction.response.send_modal(PanelModal(interaction.guild_id, _panel(data, "main") or {}))
+        panels = data.get("panels", [])
+        await interaction.response.send_modal(PanelModal(interaction.guild_id, panels[0] if panels else {}))
 
     @app_commands.command(name="ticket_addtype", description="Adaugă un tip de ticket (un buton pe panou)")
     @app_commands.describe(
@@ -542,19 +546,10 @@ class Tickets(commands.Cog):
                 if current.lower() in t.get("label", "").lower()][:25]
 
     # -------- postare panou --------
-    @app_commands.command(name="ticket_panel", description="Posteaza panoul de tickete in acest canal")
-    async def ticket_panel(self, interaction: discord.Interaction):
-        if not self._guard(interaction):
-            return await interaction.response.send_message("Nu ai acces.", ephemeral=True)
-        data = _ensure_panels(_data(interaction.guild_id))
-        p = _panel(data, "main")
-        if p is None or not (p.get("title") or p.get("description")):
-            return await interaction.response.send_message(
-                "Întâi setează panoul cu `/ticket_panel_set`.", ephemeral=True)
-        types = _types_for_panel(data, "main")
+    def _post_one_panel(self, interaction, data, p):
+        types = _types_for_panel(data, p.get("id"))
         if not types:
-            return await interaction.response.send_message(
-                "Panoul nu are niciun tip de ticket. Adaugă cu `/ticket_addtype`.", ephemeral=True)
+            return None
         embed = discord.Embed(
             title=p.get("title") or "🎫 Suport",
             description=p.get("description") or "Apasa un buton mai jos ca sa deschizi un ticket.",
@@ -563,8 +558,55 @@ class Tickets(commands.Cog):
             embed.set_image(url=p["image"])
         if p.get("thumbnail"):
             embed.set_thumbnail(url=p["thumbnail"])
-        await interaction.channel.send(embed=embed, view=build_panel_view(types))
-        await interaction.response.send_message("✅ Panoul a fost postat.", ephemeral=True)
+        return embed, build_panel_view(types)
+
+    @app_commands.command(name="ticket_panel", description="Posteaza panoul de tickete in acest canal")
+    @app_commands.describe(panou="Care panou (daca ai mai multe configurate)")
+    async def ticket_panel(self, interaction: discord.Interaction, panou: str = None):
+        if not self._guard(interaction):
+            return await interaction.response.send_message("Nu ai acces.", ephemeral=True)
+        data = _ensure_panels(_data(interaction.guild_id))
+        panels = data.get("panels", [])
+        if not panels:
+            return await interaction.response.send_message(
+                "Întâi creează un panou din dashboard → Tickete (sau cu `/ticket_panel_set`).",
+                ephemeral=True)
+
+        # alege ce panou(ri) postez
+        if panou:
+            chosen = [p for p in panels if p.get("id") == panou]
+            if not chosen:
+                return await interaction.response.send_message("Nu am găsit panoul ales.", ephemeral=True)
+        elif len(panels) == 1:
+            chosen = panels
+        else:
+            chosen = [panels[0]]  # implicit primul; pentru altul foloseste optiunea `panou`
+
+        posted = 0
+        for p in chosen:
+            built = self._post_one_panel(interaction, data, p)
+            if built:
+                await interaction.channel.send(embed=built[0], view=built[1])
+                posted += 1
+
+        if posted == 0:
+            return await interaction.response.send_message(
+                "Panoul nu are niciun tip de ticket. Adaugă unul în dashboard → Tickete "
+                "(sau cu `/ticket_addtype`).", ephemeral=True)
+        extra = ""
+        if not panou and len(panels) > 1:
+            extra = " Ai mai multe panouri — folosește opțiunea `panou` ca să alegi care."
+        await interaction.response.send_message(f"✅ Panou postat.{extra}", ephemeral=True)
+
+    @ticket_panel.autocomplete("panou")
+    async def _panel_ac(self, interaction: discord.Interaction, current: str):
+        data = _ensure_panels(_data(interaction.guild_id))
+        out = []
+        for p in data.get("panels", []):
+            label = p.get("title") or f"Panou {p.get('id')}"
+            if current.lower() in label.lower():
+                out.append(app_commands.Choice(name=label[:100], value=p.get("id")))
+        return out[:25]
 
 
 async def setup(bot: commands.Bot):
