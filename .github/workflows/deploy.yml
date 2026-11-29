@@ -1,0 +1,22 @@
+name: Deploy la Bot-Hosting
+
+# La fiecare push pe main, cheamă API-ul Bot-Hosting ca să tragă codul nou
+# și să repornească deployment-ul. Nu intri în panou, nu apeși nimic.
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:   # îți dă și un buton manual de rulare în tab-ul Actions
+
+jobs:
+  redeploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Sync (pull cod nou + restart)
+        run: |
+          curl -fsS -X POST \
+            "https://bot-hosting.net/api/v1/deployments/${{ secrets.BH_DEPLOYMENT_ID }}/sync" \
+            -H "Authorization: Bearer ${{ secrets.BH_API_KEY }}" \
+            -H "Content-Type: application/json" \
+            -d '{"branch":"main"}'
+          echo "✅ Am cerut Bot-Hosting să tragă ultimul commit și să repornească."

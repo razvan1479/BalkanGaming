@@ -2549,6 +2549,60 @@ def kingdoms(guild_id):
                            err=request.args.get("err"))
 
 
+@app.route("/leveling/<guild_id>", methods=["GET", "POST"])
+@guild_required
+def leveling(guild_id):
+    gid = int(guild_id)
+    if request.method == "POST":
+        action = request.form.get("action")
+        cfg = storage.get(gid, "leveling", {}) or {}
+        cfg.setdefault("rewards", [])
+        if action == "settings":
+            cfg["enabled"] = request.form.get("enabled") == "on"
+            cfg["xp_min"] = _to_int(request.form.get("xp_min")) or 15
+            cfg["xp_max"] = _to_int(request.form.get("xp_max")) or 25
+            if cfg["xp_max"] < cfg["xp_min"]:
+                cfg["xp_max"] = cfg["xp_min"]
+            cfg["cooldown"] = _to_int(request.form.get("cooldown")) or 60
+            try:
+                cfg["multiplier"] = max(0.1, min(5.0, float(request.form.get("multiplier", "1") or 1)))
+            except ValueError:
+                cfg["multiplier"] = 1.0
+            cfg["announce"] = request.form.get("announce", "current")
+            cfg["announce_channel_id"] = request.form.get("announce_channel_id", "").strip()
+            cfg["announce_message"] = request.form.get("announce_message", "").strip()
+            cfg["no_xp_channels"] = request.form.getlist("no_xp_channels")
+            cfg["no_xp_roles"] = request.form.getlist("no_xp_roles")
+            cfg["stack_roles"] = request.form.get("stack_roles") == "on"
+        elif action == "add_reward":
+            lvl = _to_int(request.form.get("level"))
+            rid = _to_int(request.form.get("role_id"))
+            if lvl and rid:
+                ok, motiv = _can_assign_role(session["user"]["id"], guild_id, rid)
+                if not ok:
+                    return redirect(url_for("leveling", guild_id=guild_id, err=motiv))
+                cfg["rewards"] = [r for r in cfg["rewards"] if int(r.get("level", 0)) != lvl]
+                cfg["rewards"].append({"level": lvl, "role_id": str(rid)})
+                cfg["rewards"].sort(key=lambda r: int(r.get("level", 0)))
+        elif action == "del_reward":
+            lvl = _to_int(request.form.get("level"))
+            cfg["rewards"] = [r for r in cfg["rewards"] if int(r.get("level", 0)) != lvl]
+        storage.set(gid, "leveling", cfg)
+        return redirect(url_for("leveling", guild_id=guild_id, saved=1))
+
+    roles = storage.get(gid, "roles", {}) or {}
+    channels = storage.get(gid, "channels", {}) or {}
+    cfg = storage.get(gid, "leveling", {}) or {}
+    rname = {str(r["id"]): r["name"] for r in roles.get("list", [])}
+    return render_template("leveling.html", guild_id=guild_id, cfg=cfg,
+                           rewards=cfg.get("rewards", []), rname=rname,
+                           roles=[r for r in roles.get("list", []) if not r.get("default")],
+                           texts=channels.get("texts", []),
+                           meta=storage.get(gid, "meta", {}),
+                           section="leveling", saved=request.args.get("saved"),
+                           err=request.args.get("err"))
+
+
 # Nume "prietenoase" + iconita pentru cog-urile cunoscute. E DOAR o imbunatatire
 # vizuala — daca adaugi un cog nou care nu e in lista, tot apare automat in
 # dashboard (vezi _humanize_cog_name), doar cu iconita generica 🧩.
@@ -2563,6 +2617,7 @@ _COG_LABELS = {
     "HelperApp": ("🛡️", "Cereri Helper"),
     "AutoMod": ("🚫", "Automod"),
     "Giveaway": ("🎁", "Giveaway"),
+    "Leveling": ("⭐", "Niveluri (XP)"),
     "Notifications": ("🔔", "Notificări"),
     "NewAccounts": ("🆕", "Conturi noi"),
     "Cleanup": ("🧹", "Curățare mesaje"),

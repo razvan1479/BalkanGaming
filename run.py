@@ -12,9 +12,11 @@ import os
 import asyncio
 import threading
 
-# Render (si alte hosturi) dau portul prin variabila de mediu PORT.
-# Local, daca PORT lipseste, folosim 5000.
-PORT = int(os.getenv("PORT", "5000"))
+# Host-urile dau portul prin variabila de mediu. Unele folosesc SERVER_PORT
+# (ex. bot-hosting.cloud), altele PORT (ex. Render). Local, daca niciuna nu e
+# setata, folosim 5000. IMPORTANT: ascultam pe 0.0.0.0 (vezi start_dashboard),
+# nu pe localhost, altfel proxy-ul host-ului nu ne poate ajunge.
+PORT = int(os.getenv("SERVER_PORT") or os.getenv("PORT") or "5000")
 
 
 # --- dashboardul (Flask) ruleaza intr-un thread separat ---
