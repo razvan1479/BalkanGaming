@@ -1,0 +1,12 @@
+.env
+__pycache__/
+*.pyc
+*.sqlite
+*.db
+venv/
+.venv/
+
+# date salvate local (embed-uri, config tickete etc.) — nu le urca pe git
+data/store.json
+data/store.json.bak
+data/store.json.tmp

@@ -1,0 +1,199 @@
+{% extends "base.html" %}
+{% block title %}Tickete · {{ meta.get('name','Server') }}{% endblock %}
+
+{% block extra_style %}
+    .panel { background:var(--card); border-radius:14px; padding:22px; max-width:680px; margin-bottom:20px; }
+    h3 { margin:0 0 14px; font-size:16px; }
+    label { display:block; font-weight:600; margin:14px 0 7px; font-size:12px; text-transform:uppercase; letter-spacing:.4px; color:var(--muted); }
+    label:first-of-type { margin-top:0; }
+    input[type=text], input[type=color], textarea, select { width:100%; padding:10px; border-radius:8px; border:none; background:var(--input); color:var(--text); font-size:14px; font-family:inherit; box-sizing:border-box; }
+    input[type=color]{ height:42px; padding:4px; }
+    textarea { min-height:70px; resize:vertical; }
+    .toggle { display:flex; align-items:center; gap:10px; margin:10px 0; cursor:pointer; font-size:14px; }
+    .toggle input { width:18px; height:18px; accent-color:var(--accent); }
+    .row2 { display:grid; grid-template-columns:1fr 1fr; gap:14px; }
+    .roles { display:flex; flex-wrap:wrap; gap:8px; max-height:160px; overflow-y:auto; }
+    .rchip { display:flex; align-items:center; gap:7px; padding:7px 11px; background:var(--input); border-radius:8px; cursor:pointer; font-size:13px; }
+    .rchip input { accent-color:var(--accent); }
+    .dot { width:10px; height:10px; border-radius:50%; }
+    button { border:none; padding:11px 22px; border-radius:8px; font-weight:600; cursor:pointer; font-size:14px; margin-top:16px; color:#fff; }
+    button.save { background:var(--accent); }
+    button.add { background:#3ba55d; width:100%; }
+    button.del { background:#ed4245; padding:7px 12px; font-size:13px; margin:0; }
+    .hint { color:var(--muted); font-size:12px; margin-top:6px; line-height:1.5; }
+    .type { background:var(--input); border-radius:10px; padding:14px 16px; margin-bottom:10px; display:flex; justify-content:space-between; align-items:center; }
+    .type b { font-size:15px; } .type .meta { color:var(--muted); font-size:12px; margin-top:3px; }
+    .badges span { display:inline-block; background:var(--card); padding:2px 8px; border-radius:6px; font-size:11px; margin-right:5px; }
+    .empty { background:var(--input); border-radius:8px; padding:14px; color:var(--muted); font-size:13px; }
+    .divider { border:none; border-top:1px solid var(--input); margin:16px 0; }
+    .panelgroup { margin-bottom:18px; }
+    .pg-head { font-size:13px; font-weight:800; text-transform:uppercase; letter-spacing:.4px; color:var(--muted); padding:8px 0; border-bottom:1px solid var(--input); margin-bottom:10px; }
+    .pg-head span { color:var(--accent); }
+{% endblock %}
+
+{% block content %}
+  {% if saved %}<div class="saved">✓ Salvat!</div>{% endif %}
+
+  <!-- PANOURI -->
+  <div class="panel">
+    <h3>🗂️ Panouri de tickete ({{ panels|length }})</h3>
+    <p class="hint" style="margin-top:-4px">Poți avea mai multe panouri, fiecare cu tipurile lui (ex. „Suport” într-un canal, „Reclamații” în altul). Postezi fiecare panou cu <b>/ticket_panel</b> în canalul dorit (îți alegi panoul din listă).</p>
+    {% for p in panels %}
+    <div class="type">
+      <div>
+        <b style="color:{{ p.color }}">{{ p.title or 'Panou fără titlu' }}</b>
+        <div class="meta">{{ types|selectattr('panel_id','equalto',p.id)|list|length }} tipuri de tickete · <code>/ticket_panel</code> → alegi „{{ p.title or p.id }}”</div>
+      </div>
+      <div style="display:flex; gap:8px; align-items:flex-start">
+        <a class="del" style="background:var(--input); text-decoration:none; display:inline-flex; align-items:center" href="/tickets/{{ guild_id }}?editpanel={{ p.id }}#panelform">✏️ Editează</a>
+        {% if panels|length > 1 %}
+        <form method="POST" data-confirm="Ștergi panoul „{{ p.title or p.id }}”? Tipurile lui trec pe primul panou rămas.">
+          <input type="hidden" name="action" value="del_panel">
+          <input type="hidden" name="panel_id" value="{{ p.id }}">
+          <button class="del" type="submit">Șterge</button>
+        </form>
+        {% endif %}
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+
+  <!-- ADAUGA / EDITEAZA PANOU -->
+  <form class="panel" method="POST" id="panelform">
+    {% if editing_panel %}
+    <input type="hidden" name="action" value="edit_panel">
+    <input type="hidden" name="panel_id" value="{{ editing_panel.id }}">
+    <h3>✏️ Editează panoul: {{ editing_panel.title or editing_panel.id }}</h3>
+    <p class="hint" style="margin-top:-6px"><a href="/tickets/{{ guild_id }}" style="color:#9bb7ff">Anulează editarea</a></p>
+    {% set pd = editing_panel %}
+    {% else %}
+    <input type="hidden" name="action" value="add_panel">
+    <h3>➕ Adaugă un panou</h3>
+    {% set pd = {} %}
+    {% endif %}
+    <label>Titlu</label>
+    <input type="text" name="title" value="{{ pd.get('title','') }}" placeholder="🎫 Suport">
+    <label>Descriere</label>
+    <textarea name="description" placeholder="Apasa un buton mai jos ca sa deschizi un ticket.">{{ pd.get('description','') }}</textarea>
+    <div class="row2">
+      <div><label>Culoare</label><input type="color" name="color" value="{{ pd.get('color','#5865f2') }}"></div>
+      <div><label>Canal loguri/transcript (comun)</label>
+        <select name="log_channel_id">
+          <option value="">— niciunul —</option>
+          {% for ch in text_channels %}<option value="{{ ch.id }}" {% if data.get('log_channel_id')|string==ch.id %}selected{% endif %}>#{{ ch.name }}</option>{% endfor %}
+        </select>
+      </div>
+    </div>
+    <label>URL imagine mare (banner, opțional)</label>
+    <input type="text" name="image" value="{{ pd.get('image','') }}" placeholder="https://...">
+    <label>URL thumbnail (colț, opțional)</label>
+    <input type="text" name="thumbnail" value="{{ pd.get('thumbnail','') }}" placeholder="https://...">
+    <button class="save" type="submit">{{ '💾 Salvează panoul' if editing_panel else '➕ Adaugă panoul' }}</button>
+  </form>
+
+  <!-- TIPURI EXISTENTE (grupate pe panou) -->
+  <div class="panel">
+    <h3>🎟️ Tipuri de tickete ({{ types|length }})</h3>
+    {% if not types %}
+      <div class="empty">Niciun tip încă. Adaugă unul mai jos.</div>
+    {% else %}
+      {% for p in panels %}
+        {% set ptypes = types|selectattr('panel_id','equalto',p.id)|list %}
+        <div class="panelgroup">
+          <div class="pg-head">🗂️ {{ p.title or p.id }} <span>({{ ptypes|length }})</span></div>
+          {% if not ptypes %}
+            <div class="empty" style="margin:8px 0">Acest panou n-are tipuri încă.</div>
+          {% else %}
+          {% for t in ptypes %}
+          <div class="type">
+            <div>
+              <b>{{ t.emoji }} {{ t.label }}</b>
+              <div class="meta">{{ t.support_roles|length }} roluri suport · buton {{ t.button_color }}</div>
+              <div class="badges" style="margin-top:6px">
+                {% if t.btn_close %}<span>🔒 Close</span>{% endif %}
+                {% if t.btn_close_reason %}<span>📝 Close cu motiv</span>{% endif %}
+                {% if t.btn_claim %}<span>🙋 Claim</span>{% endif %}
+                {% if t.one_per_user %}<span>1/persoană</span>{% endif %}
+                {% if t.ping_support %}<span>ping suport</span>{% endif %}
+              </div>
+            </div>
+            <div style="display:flex; gap:8px; align-items:flex-start">
+              <a class="del" style="background:var(--input); text-decoration:none; display:inline-flex; align-items:center" href="/tickets/{{ guild_id }}?edit={{ t.id }}#form">✏️ Editează</a>
+              <form method="POST" data-confirm="Ștergi acest tip?">
+                <input type="hidden" name="action" value="del_type">
+                <input type="hidden" name="type_id" value="{{ t.id }}">
+                <button class="del" type="submit">Șterge</button>
+              </form>
+            </div>
+          </div>
+          {% endfor %}
+          {% endif %}
+        </div>
+      {% endfor %}
+    {% endif %}
+  </div>
+
+  <!-- ADAUGA / EDITEAZA TIP -->
+  <form class="panel" method="POST" id="form">
+    {% if editing %}
+    <input type="hidden" name="action" value="edit_type">
+    <input type="hidden" name="type_id" value="{{ editing.id }}">
+    <h3>✏️ Editează tipul: {{ editing.emoji }} {{ editing.label }}</h3>
+    <p class="hint" style="margin-top:-6px">Modifică ce vrei și salvează. Dacă adaugi roluri de suport, ele vor vedea și ticketele deja deschise de acest tip. <a href="/tickets/{{ guild_id }}" style="color:#9bb7ff">Anulează editarea</a></p>
+    {% else %}
+    <input type="hidden" name="action" value="add_type">
+    <h3>➕ Adaugă un tip de ticket</h3>
+    {% endif %}
+    <label>În ce panou apare acest tip (buton)</label>
+    <select name="panel_id">
+      {% for p in panels %}<option value="{{ p.id }}" {% if editing and editing.panel_id==p.id %}selected{% endif %}>{{ p.title or p.id }}</option>{% endfor %}
+    </select>
+    <div class="row2" style="margin-top:12px">
+      <div><label>Nume (pe buton)</label><input type="text" name="label" placeholder="Suport" value="{{ editing.label if editing else '' }}" required></div>
+      <div><label>Emoji (opțional)</label><input type="text" name="emoji" placeholder="🎫" value="{{ editing.emoji if editing else '' }}"></div>
+    </div>
+    <div class="row2">
+      <div><label>Culoare buton</label>
+        <select name="button_color">
+          <option value="blurple" {% if editing and editing.button_color=='blurple' %}selected{% endif %}>Albastru</option>
+          <option value="green" {% if editing and editing.button_color=='green' %}selected{% endif %}>Verde</option>
+          <option value="red" {% if editing and editing.button_color=='red' %}selected{% endif %}>Roșu</option>
+          <option value="grey" {% if editing and editing.button_color=='grey' %}selected{% endif %}>Gri</option>
+        </select>
+      </div>
+      <div><label>Categoria unde se creează</label>
+        <select name="category_id">
+          <option value="">— fără categorie —</option>
+          {% for c in categories %}<option value="{{ c.id }}" {% if editing and editing.category_id|string == c.id|string %}selected{% endif %}>{{ c.name }}</option>{% endfor %}
+        </select>
+      </div>
+    </div>
+
+    <label>Roluri care văd ticketul (echipa de suport)</label>
+    {% if not roles %}
+      <div class="empty">Botul nu a sincronizat încă rolurile — repornește și reîncarcă.</div>
+    {% else %}
+    <div class="roles">
+      {% for r in roles %}{% if not r.default %}
+        <label class="rchip"><input type="checkbox" name="support_roles" value="{{ r.id }}" {% if editing and r.id|string in editing.support_roles|map('string')|list %}checked{% endif %}><span class="dot" style="background:{{ r.color }}"></span>{{ r.name }}</label>
+      {% endif %}{% endfor %}
+    </div>
+    {% endif %}
+
+    <label>Mesaj la deschiderea ticketului</label>
+    <textarea name="open_message" placeholder="Salut {user}! Echipa de suport îți va răspunde în curând.">{{ editing.open_message if editing else 'Salut {user}! Echipa de suport îți va răspunde în curând.' }}</textarea>
+    <p class="hint">Poți folosi {user} și {server}.</p>
+
+    <hr class="divider">
+    <label>Ce butoane apar în ticket</label>
+    <label class="toggle"><input type="checkbox" name="btn_close" {% if not editing or editing.btn_close %}checked{% endif %}> 🔒 Buton „Închide" (normal)</label>
+    <label class="toggle"><input type="checkbox" name="btn_close_reason" {% if editing and editing.btn_close_reason %}checked{% endif %}> 📝 Buton „Închide cu motiv"</label>
+    <label class="toggle"><input type="checkbox" name="btn_claim" {% if editing and editing.btn_claim %}checked{% endif %}> 🙋 Buton „Claim" (revendicare de staff)</label>
+    <hr class="divider">
+    <label>Opțiuni</label>
+    <label class="toggle"><input type="checkbox" name="one_per_user" {% if not editing or editing.one_per_user %}checked{% endif %}> Un singur ticket deschis per persoană (acest tip)</label>
+    <label class="toggle"><input type="checkbox" name="ping_support" {% if editing and editing.ping_support %}checked{% endif %}> Dă ping echipei de suport la deschidere</label>
+
+    <button class="add" type="submit">{{ '💾 Salvează modificările' if editing else '➕ Adaugă tipul de ticket' }}</button>
+  </form>
+{% endblock %}

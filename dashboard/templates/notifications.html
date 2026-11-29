@@ -1,0 +1,92 @@
+{% extends "base.html" %}
+{% from "_fields.html" import channel_select %}
+{% block title %}Notificari · {{ meta.get('name','Server') }}{% endblock %}
+
+{% block extra_style %}
+    .panel { background:var(--card); border-radius:14px; padding:22px; margin-bottom:20px; }
+    label { display:block; font-weight:600; margin:16px 0 7px; font-size:12px; text-transform:uppercase; letter-spacing:.4px; color:var(--muted); }
+    label:first-of-type { margin-top:0; }
+    input[type=text], select, textarea { width:100%; padding:11px; border-radius:8px; border:none; background:var(--input); color:var(--text); font-size:14px; font-family:inherit; }
+    textarea { min-height:64px; resize:vertical; }
+    .hint { color:var(--muted); font-size:12px; margin-top:6px; }
+    .hint code { background:var(--input); padding:2px 6px; border-radius:4px; }
+    button.save { background:var(--accent); color:#fff; border:none; padding:13px 26px; border-radius:8px; font-weight:600; cursor:pointer; font-size:15px; margin-top:20px; width:100%; }
+    .sub { display:flex; align-items:center; gap:12px; padding:14px 0; border-bottom:1px solid #3a3c41; }
+    .sub:last-child { border-bottom:none; }
+    .badge { font-size:12px; font-weight:700; padding:4px 9px; border-radius:6px; text-transform:uppercase; }
+    .yt{ background:#ff0000;color:#fff } .tw{ background:#9146ff;color:#fff } .kk{ background:#53fc18;color:#000 } .tt{ background:#000;color:#fff;border:1px solid #444 }
+    .sub .info { flex:1; font-size:14px; word-break:break-all; }
+    .sub .info small { color:var(--muted); }
+    .del { color:#f23f43; background:none; border:none; cursor:pointer; font-size:16px; }
+    .note { color:var(--muted); font-size:13px; line-height:1.6; }
+    .note b{ color:var(--text); }
+{% endblock %}
+
+{% block content %}
+  {% if saved %}<div class="saved">✓ Salvat! Botul incepe sa urmareasca creatorul.</div>{% endif %}
+
+  <div class="panel">
+    <h3 style="margin-bottom:4px;">➕ Adauga un creator</h3>
+    <p class="hint" style="margin-bottom:8px;">Botul verifica la fiecare ~5 minute si anunta cand apare ceva nou.</p>
+    <form method="POST">
+      <label>Platforma</label>
+      <select name="platform" required>
+        <option value="youtube">YouTube (video nou)</option>
+        <option value="tiktok">TikTok (live + video — experimental)</option>
+      </select>
+
+      <label>La TikTok, ce sa anunte? (doar pentru TikTok)</label>
+      <select name="tiktok_mode">
+        <option value="both">Si live, si video nou</option>
+        <option value="live">Doar cand dau live</option>
+        <option value="video">Doar video nou</option>
+      </select>
+
+      <label>URL canal creator</label>
+      <input type="text" name="url" placeholder="https://youtube.com/@Creator  ·  https://tiktok.com/@nume" required>
+
+      <label>Canal Discord (unde se posteaza)</label>
+      {{ channel_select("discord_channel_id", channels, "", empty_label="— alege canalul —", required=True) }}
+
+      <label>Cuvinte cheie (optional) — anunta doar cand apar in descriere</label>
+      <input type="text" name="keywords" placeholder="ex: apollo2, apollo  ·  gol = anunta tot">
+      <p class="hint">Separate prin virgula. Daca lasi gol, anunta orice video/live. Daca pui cuvinte, anunta doar cand descrierea/titlul le contine.</p>
+
+      <label>Mesaj (optional)</label>
+      <textarea name="message" placeholder="🔴 {creator} e LIVE! {url}"></textarea>
+      <p class="hint">Placeholdere: <code>{creator}</code> <code>{title}</code> <code>{url}</code></p>
+
+      <label>ID rol de mentionat (optional)</label>
+      <input type="text" name="role_id" placeholder="gol = fara ping">
+
+      <button class="save" type="submit">💾 Adauga</button>
+    </form>
+  </div>
+
+  <div class="panel">
+    <h3 style="margin-bottom:10px;">Creatori urmariti</h3>
+    {% if subs %}
+      {% for s in subs %}
+      <div class="sub">
+        <span class="badge {{ {'youtube':'yt','tiktok':'tt'}.get(s.platform,'yt') }}">{{ s.platform }}</span>
+        <div class="info">{{ s.url }}<br><small>→ canal #{{ s.discord_channel_id }}{% if s.role_id %} · ping &lt;@&amp;{{ s.role_id }}&gt;{% endif %}{% if s.keywords %} · 🔎 {{ s.keywords|join(', ') }}{% endif %} · ID: {{ s.id }}</small></div>
+        <form method="POST" data-confirm="Stergi aceasta urmarire?">
+          <input type="hidden" name="action" value="delete"><input type="hidden" name="id" value="{{ s.id }}">
+          <button class="del" title="Sterge">✕</button>
+        </form>
+      </div>
+      {% endfor %}
+    {% else %}
+      <p class="note">Niciun creator inca. Adauga unul mai sus.</p>
+    {% endif %}
+  </div>
+
+  <div class="panel">
+    <p class="note">
+      <b>YouTube</b> — merge fara configurare, anunta cand apare un video nou.<br>
+      <b>TikTok</b> — experimental; TikTok nu are API public, deci poate sa nu prinda mereu (mai ales live-urile).<br>
+      <b>Cuvinte cheie</b> — pune-le ca sa anunti doar continutul relevant (ex. doar clipurile despre „apollo2").<br>
+      Verificarea se face la 5 minute, deci notificarile nu sunt instant.
+    </p>
+  </div>
+{% endblock %}

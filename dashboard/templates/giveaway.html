@@ -1,0 +1,319 @@
+{% extends "base.html" %}
+{% from "_fields.html" import channel_select %}
+{% block title %}Giveaway · {{ meta.get('name','Server') }}{% endblock %}
+
+{% block extra_style %}
+    .grid { display:grid; grid-template-columns:1fr 1fr; gap:20px; align-items:start; }
+    @media (max-width:1200px){ .grid{ grid-template-columns:1fr; } }
+    .panel { background:var(--card); border-radius:14px; padding:22px; }
+    label { display:block; font-weight:600; margin:18px 0 8px; font-size:12px; text-transform:uppercase; letter-spacing:.4px; color:var(--muted); }
+    label:first-of-type { margin-top:0; }
+    input[type=text], input[type=number], input[type=color], input[type=date], input[type=time], input[type=datetime-local], select { width:100%; padding:11px; border-radius:8px; border:none; background:var(--input); color:var(--text); font-size:14px; font-family:inherit; }
+    input[type=color]{ height:44px; padding:4px; cursor:pointer; }
+    .sfield { display:none; }
+    .two { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+    .toggle { display:flex; align-items:center; gap:10px; margin:16px 0 6px; cursor:pointer; }
+    .toggle input { width:18px; height:18px; accent-color:var(--accent); }
+    .hint { color:var(--muted); font-size:12px; margin-top:6px; }
+    .hint code { background:var(--input); padding:2px 6px; border-radius:4px; }
+    button.save { background:var(--accent); color:#fff; border:none; padding:13px 26px; border-radius:8px; font-weight:600; cursor:pointer; font-size:15px; margin-top:22px; width:100%; }
+    .preview-title { font-size:12px; text-transform:uppercase; letter-spacing:.4px; color:var(--muted); margin-bottom:14px; }
+    .embed { background:#313338; border-radius:6px; padding:14px 16px; border-left:4px solid var(--accent); }
+    .e-title { color:#f2f3f5; font-size:16px; font-weight:600; margin-bottom:8px; }
+    .e-desc { color:#dbdee1; font-size:14px; line-height:1.5; }
+    .e-btn { margin-top:14px; display:inline-block; background:#248046; color:#fff; font-weight:600; font-size:14px; padding:9px 16px; border-radius:8px; }
+    .cmd { color:var(--muted); font-size:13px; margin-top:14px; }
+    .cmd code { background:var(--input); padding:2px 6px; border-radius:4px; color:#dbdee1; }
+
+    .modewrap { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+    @media (max-width:700px){ .modewrap{ grid-template-columns:1fr; } }
+    .modebtn { display:flex; align-items:center; gap:13px; padding:16px; border-radius:14px; text-decoration:none; color:var(--text); background:var(--input); border:1px solid var(--glass-border); transition:transform .2s, border-color .2s, box-shadow .25s; }
+    .modebtn:hover { transform:translateY(-3px); }
+    .modebtn.on { border-color:var(--accent); box-shadow:0 0 0 1px var(--accent), 0 8px 22px rgba(79,209,197,.25); background:linear-gradient(135deg,rgba(79,209,197,.14),transparent); }
+    .modebtn .mi { font-size:26px; }
+    .modebtn b { font-size:15px; display:block; }
+    .modebtn small { color:var(--muted); font-size:12px; display:block; margin-top:3px; line-height:1.45; }
+    .modebtn code { background:var(--bg); padding:1px 5px; border-radius:4px; font-size:11px; color:#c4b5fd; }
+
+    .cmdbox { background:var(--input); border:1px solid var(--glass-border); border-radius:14px; padding:18px 20px; margin-top:8px; }
+    .cmdbox > code { font-size:17px; font-weight:700; color:#c4b5fd; background:var(--bg); padding:6px 12px; border-radius:8px; display:inline-block; margin-bottom:14px; }
+    .cmdbox .params > div { padding:7px 0; border-bottom:1px solid var(--glass-border); font-size:13.5px; }
+    .cmdbox .params > div:last-child { border-bottom:none; }
+    .cmdbox .params b { color:var(--accent2); }
+    .cmdbox .opt { color:var(--muted); font-size:11.5px; font-style:italic; }
+{% endblock %}
+
+{% block content %}
+  {% if saved %}<div class="saved">✓ Salvat! Botul foloseste deja noua configurare.</div>{% endif %}
+  {% if cancelled %}<div class="saved">🗑️ Giveaway-ul a fost șters.</div>{% endif %}
+  {% if unscheduled %}<div class="saved">🚫 Programarea a fost anulată.</div>{% endif %}
+
+  <!-- PROGRAMATE (urmează să fie postate, încă neactive) -->
+  <div class="panel" style="margin-bottom:20px">
+    <div class="preview-title">⏳ Programat (urmează să fie postat)</div>
+    {% if upcoming %}
+      <div style="display:flex;align-items:center;gap:12px;background:var(--input);border-radius:10px;padding:12px 14px;flex-wrap:wrap;margin-top:4px">
+        <div style="flex:1;min-width:200px">
+          <div style="font-weight:600;font-size:14px">🗓️ {{ upcoming.prize }}</div>
+          <div style="color:var(--muted);font-size:12.5px;margin-top:3px">
+            🕐 se postează la <b style="color:var(--text)">{{ upcoming.when }}</b> (ora României)
+            · 📢 {% if upcoming.channel_name %}#{{ upcoming.channel_name }}{% elif upcoming.channel_id %}canal {{ upcoming.channel_id }}{% else %}fără canal{% endif %}
+            · 🔁 {{ upcoming.mode_label }}
+          </div>
+        </div>
+        {% if upcoming.mode == 'exact' %}
+        <form method="POST" style="margin:0"
+              data-confirm="Anulezi programarea pentru „{{ upcoming.prize }}”? Nu se va mai posta automat la ora setată.">
+          <input type="hidden" name="action" value="cancel_scheduled">
+          <button type="submit" style="background:rgba(244,63,94,.15);color:#fb7185;border:1px solid rgba(244,63,94,.35);border-radius:9px;padding:9px 16px;font-weight:600;font-size:13px;cursor:pointer;white-space:nowrap">🚫 Anulează programarea</button>
+        </form>
+        {% endif %}
+      </div>
+      {% if upcoming.mode != 'exact' %}
+      <p class="hint" style="margin-top:10px">Programare recurentă — ca să o oprești, schimbă „Tip de programare" pe <b>Durată fixă</b> și salvează.</p>
+      {% endif %}
+    {% else %}
+      <p class="hint" style="margin-top:4px">Nimic programat. Alege „📅 Programat o singură dată" și pune o dată de START în viitor ca să apară aici.</p>
+    {% endif %}
+  </div>
+
+  <!-- GIVEAWAY-URI ACTIVE -->
+  <div class="panel" style="margin-bottom:20px">
+    <div class="preview-title">🎁 Giveaway-uri active acum ({{ active_list|length }})</div>
+    {% if active_list %}
+      <div style="display:flex;flex-direction:column;gap:10px;margin-top:4px">
+        {% for g in active_list %}
+        <div style="display:flex;align-items:center;gap:12px;background:var(--input);border-radius:10px;padding:12px 14px;flex-wrap:wrap">
+          <div style="flex:1;min-width:200px">
+            <div style="font-weight:600;font-size:14px">🎁 {{ g.prize }}</div>
+            <div style="color:var(--muted);font-size:12.5px;margin-top:3px">
+              📢 {% if g.channel_name %}#{{ g.channel_name }}{% else %}canal {{ g.channel_id }}{% endif %}
+              · ⏰ final {{ g.end_str }}
+              · 👥 {{ g.participants }} participanți
+              · 🏆 {{ g.winners }} câștigător{{ 'i' if g.winners != 1 else '' }}
+            </div>
+          </div>
+          <form method="POST" style="margin:0"
+                data-confirm="Sigur ștergi giveaway-ul „{{ g.prize }}”? Mesajul de pe Discord va fi șters și nu se mai aleg câștigători.">
+            <input type="hidden" name="action" value="cancel">
+            <input type="hidden" name="mid" value="{{ g.mid }}">
+            <button type="submit" style="background:rgba(244,63,94,.15);color:#fb7185;border:1px solid rgba(244,63,94,.35);border-radius:9px;padding:9px 16px;font-weight:600;font-size:13px;cursor:pointer;white-space:nowrap">🗑️ Șterge</button>
+          </form>
+        </div>
+        {% endfor %}
+      </div>
+    {% else %}
+      <p class="hint" style="margin-top:4px">Niciun giveaway activ momentan.</p>
+    {% endif %}
+  </div>
+
+  <!-- SELECTOR MOD -->
+  <div class="panel" style="margin-bottom:20px">
+    <div class="preview-title">Cum vrei să configurezi giveaway-urile?</div>
+    <div class="modewrap">
+      <a href="/giveaway/{{ guild_id }}?mode=dashboard" class="modebtn {% if mode != 'discord' %}on{% endif %}">
+        <span class="mi">🖥️</span>
+        <div><b>Din Dashboard</b><small>Completezi aici canalul, premiul, durata — apoi <code>/giveaway_start</code></small></div>
+      </a>
+      <a href="/giveaway/{{ guild_id }}?mode=discord" class="modebtn {% if mode == 'discord' %}on{% endif %}">
+        <span class="mi">💬</span>
+        <div><b>Direct din Discord</b><small>Faci totul cu o comandă, fără dashboard</small></div>
+      </a>
+    </div>
+  </div>
+
+  {% if mode == 'discord' %}
+  <!-- MOD DISCORD: mini-dashboard cu o comanda -->
+  <div class="panel">
+    <div class="preview-title">💬 Creează un giveaway direct din Discord</div>
+    <p class="hint" style="font-size:14px;line-height:1.7">Scrie pe orice canal comanda de mai jos — îți apare un mini-panou chiar în Discord unde setezi titlul, premiul, câștigătorii, durata și canalul cu butoane, apoi apeși <b>🚀 Pornește</b>. Nu trebuie să configurezi nimic aici.</p>
+    <div class="cmdbox">
+      <code>/giveaway</code>
+      <div class="params">
+        <div>Se deschide un panou (doar tu îl vezi) cu:</div>
+        <div><b>✏️ Titlu & Premiu</b> — scrii ce se câștigă</div>
+        <div><b>🔢 Câștigători & Durată</b> — câți câștigă și cât ține</div>
+        <div><b>📢 Canal</b> — unde se postează</div>
+        <div><b>🔔 Ping</b> — dă @everyone la postare (pornit/oprit)</div>
+        <div><b>🚀 Pornește</b> — postează giveaway-ul</div>
+      </div>
+    </div>
+    <p class="hint" style="margin-top:16px">Practic: dai <code>/giveaway</code>, completezi cu butoane, apeși Pornește. Giveaway-ul arată exact ca de obicei.</p>
+    <p class="hint">Ca să-l închizi mai devreme sau să tragi din nou: <code>/giveaway_end</code> și <code>/giveaway_reroll</code>.</p>
+  </div>
+  {% else %}
+
+  <div class="grid">
+    <!-- FORMULAR -->
+    <form class="panel" method="POST">
+      <label>Canal (unde se posteaza)</label>
+      {{ channel_select("channel_id", channels, cfg.get('channel_id'), empty_label="— alege canalul —", id="channel_id") }}
+      <p class="hint">Canalul unde se postează giveaway-ul. Alege-l din lista.</p>
+
+      <label>Premiu</label>
+      <input type="text" name="prize" id="prize" placeholder="ex: Discord Nitro" value="{{ cfg.get('prize','') }}">
+
+      <label>ID rol necesar (optional)</label>
+      <input type="text" name="required_role_id" id="required_role_id" placeholder="gol = poate participa toata lumea" value="{{ cfg.get('required_role_id','') }}">
+      <p class="hint">Doar membrii cu acest rol pot intra. Setari server → Roluri → click dreapta pe rol → Copiaza ID. Daca e setat, anuntul da ping pe rol in loc de @everyone.</p>
+
+      {% set mode_sel = cfg.get('sched_mode') or ('interval' if cfg.get('recurring') else 'duration') %}
+
+      <label>Castigatori</label>
+      <input type="number" name="winners" id="winners" min="1" value="{{ cfg.get('winners', 1) }}">
+
+      <label>Tip de programare</label>
+      <select name="sched_mode" id="sched_mode">
+        <option value="duration" {% if mode_sel == 'duration' %}selected{% endif %}>⏱️ Durată fixă (minute)</option>
+        <option value="exact"    {% if mode_sel == 'exact' %}selected{% endif %}>📅 Programat o singură dată (start → final)</option>
+        <option value="interval" {% if mode_sel == 'interval' %}selected{% endif %}>🔁 Recurent la interval (ore)</option>
+        <option value="weekly"   {% if mode_sel == 'weekly' %}selected{% endif %}>🗓️ Recurent săptămânal (zi → zi)</option>
+      </select>
+
+      <!-- Durată (modurile: durată fixă + recurent la interval) -->
+      <div class="sfield" data-modes="duration interval">
+        <label>Durată giveaway (minute)</label>
+        <input type="number" name="duration_minutes" id="duration_minutes" min="1" value="{{ cfg.get('duration_minutes', 60) }}">
+        <p class="hint">Cât ține fiecare giveaway din momentul postării. 60 = o oră, 1440 = o zi.</p>
+      </div>
+
+      <!-- Programat: START (opțional → auto-post) + FINAL -->
+      <div class="sfield" data-modes="exact">
+        <label>Data și ora de START <span style="color:var(--muted);font-weight:400">(opțional)</span></label>
+        <input type="datetime-local" name="start_datetime" id="start_datetime"
+               value="{{ cfg.get('start_datetime','') }}">
+        <label style="margin-top:12px">Data și ora de FINAL</label>
+        <input type="datetime-local" name="end_datetime" id="end_datetime"
+               value="{% if cfg.get('end_datetime') %}{{ cfg.get('end_datetime') }}{% elif cfg.get('end_date') %}{{ cfg.get('end_date') }}T{{ cfg.get('end_time','00:00') }}{% endif %}">
+        <p class="hint">Dacă pui data de <b>START</b> (din viitor), giveaway-ul se postează <b>automat</b> atunci și se termină la <b>FINAL</b> — nu mai faci nimic după Save. Dacă lași START gol, îl pornești manual cu <code>/giveaway_start</code> și se termină la FINAL. (ora României)</p>
+      </div>
+
+      <!-- Recurent la interval -->
+      <div class="sfield" data-modes="interval">
+        <label>Interval între postări (ore)</label>
+        <input type="number" name="interval_hours" id="interval_hours" min="1" value="{{ cfg.get('interval_hours', 24) }}">
+        <label style="margin-top:12px">Oră fixă de start</label>
+        <input type="time" name="anchor_time" id="anchor_time" value="{{ cfg.get('anchor_time', '12:00') }}">
+        <p class="hint">Ex: interval 24h, ora 20:00 → postat în fiecare zi la 20:00.</p>
+      </div>
+
+      <!-- Recurent săptămânal -->
+      <div class="sfield" data-modes="weekly">
+        <div class="two">
+          <div>
+            <label>Ziua de start</label>
+            <select name="start_weekday" id="start_weekday">
+              {% for i in range(7) %}
+              <option value="{{ i }}" {% if (cfg.get('start_weekday', 3)|int) == i %}selected{% endif %}>{{ ['Luni','Marți','Miercuri','Joi','Vineri','Sâmbătă','Duminică'][i] }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div>
+            <label>Ora de start</label>
+            <input type="time" name="start_time" id="start_time" value="{{ cfg.get('start_time', '20:00') }}">
+          </div>
+        </div>
+        <div class="two" style="margin-top:12px">
+          <div>
+            <label>Ziua de final</label>
+            <select name="end_weekday" id="end_weekday">
+              {% for i in range(7) %}
+              <option value="{{ i }}" {% if (cfg.get('end_weekday', 6)|int) == i %}selected{% endif %}>{{ ['Luni','Marți','Miercuri','Joi','Vineri','Sâmbătă','Duminică'][i] }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div>
+            <label>Ora de final</label>
+            <input type="time" name="end_time" id="end_time" value="{{ cfg.get('end_time', '22:00') }}">
+          </div>
+        </div>
+        <p class="hint">Ex: start <b>Joi 20:00</b> → final <b>Duminică 22:00</b>, apoi se repetă în fiecare săptămână.</p>
+      </div>
+
+      {% if next_post_str %}<p class="hint">🕐 Următoarea postare automată: <b>{{ next_post_str }}</b> (ora României)</p>{% endif %}
+
+      <label>Titlu</label>
+      <input type="text" name="title" id="title" value="{{ cfg.get('title','🎉 GIVEAWAY 🎉') }}">
+
+      <label>Text buton</label>
+      <input type="text" name="button_label" id="button_label" value="{{ cfg.get('button_label','🎉 Particip') }}">
+
+      <label>Culoare</label>
+      <input type="color" name="color" id="color" value="{{ cfg.get('color','#5865f2') }}">
+
+      <label class="toggle">
+        <input type="checkbox" name="ping_everyone" id="ping_everyone" {% if cfg.get('ping_everyone', True) %}checked{% endif %}>
+        <span>Anunta la postare (@everyone, sau rolul setat)</span>
+      </label>
+
+      <button class="save" type="submit">💾 Salveaza</button>
+    </form>
+
+    <!-- PREVIEW -->
+    <div class="panel">
+      <p class="preview-title">Previzualizare</p>
+      <div id="pv-everyone" style="color:#5865f2;font-weight:600;font-size:14px;margin-bottom:6px;">@everyone</div>
+      <div class="embed" id="embed">
+        <div class="e-title" id="pv-title"></div>
+        <div class="e-desc" id="pv-desc"></div>
+        <span class="e-btn" id="pv-btn"></span>
+        <div style="color:#949ba4;font-size:12px;margin-top:12px;">👥 0 participanti</div>
+      </div>
+      <p class="cmd">Posteaza manual oricand cu <code>/giveaway_start</code>. La final, botul alege singur castigatorii. Reroll: <code>/giveaway_reroll &lt;message_id&gt;</code></p>
+    </div>
+  </div>
+  {% endif %}
+{% endblock %}
+
+{% block scripts %}
+{% if mode != 'discord' %}
+<script>
+  const $ = id => document.getElementById(id);
+  const ZILE = ['Luni','Marți','Miercuri','Joi','Vineri','Sâmbătă','Duminică'];
+
+  // arata doar campurile relevante pentru modul de programare ales
+  function syncSched(){
+    const mode = $('sched_mode').value;
+    document.querySelectorAll('.sfield').forEach(el => {
+      const modes = (el.dataset.modes || '').split(' ');
+      el.style.display = modes.includes(mode) ? 'block' : 'none';
+    });
+  }
+
+  function render(){
+    $('embed').style.borderLeftColor = $('color').value;
+    $('pv-title').textContent = $('title').value || '🎉 GIVEAWAY 🎉';
+    const prize = $('prize').value || 'Premiu';
+    const win = $('winners').value || 1;
+    const role = $('required_role_id').value.trim();
+    const mode = $('sched_mode').value;
+
+    let ends;
+    if (mode === 'duration')       ends = 'peste ' + ($('duration_minutes').value || 60) + ' minute';
+    else if (mode === 'interval')  ends = 'peste ' + ($('duration_minutes').value || 60) + ' minute (recurent)';
+    else if (mode === 'exact')     ends = ($('start_datetime').value ? ($('start_datetime').value.replace('T',' ') + ' → ') : 'la ') + (($('end_datetime').value || 'data aleasă').replace('T',' '));
+    else                           ends = ZILE[$('start_weekday').value] + ' ' + ($('start_time').value || '') +
+                                          ' → ' + ZILE[$('end_weekday').value] + ' ' + ($('end_time').value || '');
+
+    let desc = '<strong>Premiu:</strong> ' + prize +
+      '<br><strong>Castigatori:</strong> ' + win +
+      '<br><strong>Se termina:</strong> ' + ends;
+    if (role) desc += '<br><strong>Doar pentru:</strong> <span style="color:#c9cdfb">@rolul setat</span>';
+    desc += '<br><br>Apasa butonul de mai jos ca sa participi!';
+    $('pv-desc').innerHTML = desc;
+    $('pv-btn').textContent = $('button_label').value || '🎉 Particip';
+    $('pv-everyone').style.display = $('ping_everyone').checked ? 'block' : 'none';
+    $('pv-everyone').textContent = role ? '@rolul setat' : '@everyone';
+  }
+
+  ['title','prize','winners','duration_minutes','button_label','color','sched_mode',
+   'interval_hours','anchor_time','start_datetime','end_datetime','end_time','start_weekday','start_time',
+   'end_weekday','ping_everyone','required_role_id'].forEach(id => {
+    const el = $(id); if (!el) return;
+    el.addEventListener('input', render); el.addEventListener('change', render);
+  });
+  $('sched_mode').addEventListener('change', syncSched);
+  syncSched(); render();
+</script>
+{% endif %}
+{% endblock %}
