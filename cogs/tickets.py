@@ -368,19 +368,58 @@ class Tickets(commands.Cog):
             pass
 
     async def _save_transcript(self, guild, channel, data, info, reason, closer):
+        # 1) colecteaza tot istoricul mesajelor (inainte sa stergem canalul)
+        messages = []
+        try:
+            async for msg in channel.history(limit=1000, oldest_first=True):
+                messages.append({
+                    "author": msg.author.display_name,
+                    "author_id": str(msg.author.id),
+                    "bot": bool(msg.author.bot),
+                    "ts": msg.created_at.isoformat(),
+                    "content": msg.content or "",
+                    "attachments": [a.url for a in msg.attachments],
+                    "embeds": len(msg.embeds),
+                })
+        except discord.HTTPException:
+            pass
+
+        t = _type(data, info.get("type_id"))
+        owner = guild.get_member(int(info["owner_id"])) if info.get("owner_id") else None
+        record = {
+            "id": str(channel.id),
+            "number": info.get("number"),
+            "channel_name": channel.name,
+            "type_label": (t.get("label") if t else "Ticket"),
+            "owner_id": str(info.get("owner_id")),
+            "owner_name": (owner.display_name if owner else str(info.get("owner_id"))),
+            "claimed_by": (str(info.get("claimed_by")) if info.get("claimed_by") else None),
+            "closed_by_id": str(closer.id),
+            "closed_by_name": closer.display_name,
+            "reason": reason or "",
+            "opened_ts": info.get("opened_ts"),
+            "closed_ts": time.time(),
+            "messages": messages,
+        }
+        archive = data.get("archive", [])
+        archive.insert(0, record)
+        data["archive"] = archive[:100]  # pastram ultimele 100 de tickete inchise
+        _save(guild.id, data)
+
+        # 2) sumar in canalul de log (ca inainte)
         log_id = data.get("log_channel_id")
         if not log_id:
             return
         log_channel = guild.get_channel(int(log_id))
         if not log_channel:
             return
-        owner = f"<@{info.get('owner_id')}>"
         embed = discord.Embed(title="📋 Ticket inchis", color=discord.Color.orange())
         embed.add_field(name="Ticket", value=f"#{info.get('number')} ({channel.name})", inline=True)
-        embed.add_field(name="Deschis de", value=owner, inline=True)
+        embed.add_field(name="Deschis de", value=f"<@{info.get('owner_id')}>", inline=True)
         embed.add_field(name="Inchis de", value=closer.mention, inline=True)
         if info.get("claimed_by"):
             embed.add_field(name="Revendicat de", value=f"<@{info['claimed_by']}>", inline=True)
+        embed.add_field(name="Mesaje salvate", value=str(len(messages)), inline=True)
         embed.add_field(name="📝 Motiv", value=reason if reason else "*(închis fără motiv)*", inline=False)
         try:
             await log_channel.send(embed=embed)

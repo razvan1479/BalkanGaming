@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% block title %}Tickete închise · {{ meta.get('name','Server') }}{% endblock %}
+{% block content %}
+
+<div class="card">
+  <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">
+    <div>
+      <h3>🗂️ Tickete închise</h3>
+      <p class="sub">Istoricul ticketelor închise. Dă click pe unul ca să vezi toată conversația.</p>
+    </div>
+    <a class="save" href="/tickets/{{ guild_id }}" style="text-decoration:none;">⚙️ Configurare tickete</a>
+  </div>
+
+  {% if not archive %}
+    <p class="sub" style="opacity:.7;margin-top:14px;">Niciun ticket închis încă. Apar aici după ce închizi primul ticket (doar cele închise de acum înainte).</p>
+  {% else %}
+  <table style="width:100%;border-collapse:collapse;margin-top:12px;">
+    <tr style="text-align:left;opacity:.7;font-size:13px;">
+      <th style="padding:8px;">#</th><th style="padding:8px;">Tip</th>
+      <th style="padding:8px;">Deschis de</th><th style="padding:8px;">Închis de</th>
+      <th style="padding:8px;">Data</th><th style="padding:8px;">Mesaje</th><th></th>
+    </tr>
+    {% for r in archive %}
+    <tr style="border-top:1px solid rgba(255,255,255,.07);">
+      <td style="padding:8px;"><b>#{{ r.number }}</b></td>
+      <td style="padding:8px;">{{ r.type_label }}</td>
+      <td style="padding:8px;">{{ r.owner_name }}</td>
+      <td style="padding:8px;">{{ r.closed_by_name }}</td>
+      <td style="padding:8px;white-space:nowrap;">{{ r.closed_ts|fromts }}</td>
+      <td style="padding:8px;">{{ r.messages|length }}</td>
+      <td style="padding:8px;text-align:right;">
+        <a href="/tickets/{{ guild_id }}/closed/{{ r.id }}" style="background:var(--accent,#5865f2);color:#fff;text-decoration:none;padding:6px 12px;border-radius:6px;white-space:nowrap;">Vezi conversația →</a>
+      </td>
+    </tr>
+    {% endfor %}
+  </table>
+  {% endif %}
+</div>
+{% endblock %}

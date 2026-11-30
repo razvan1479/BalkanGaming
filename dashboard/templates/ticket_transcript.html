@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% block title %}Ticket #{{ t.number }} · {{ meta.get('name','Server') }}{% endblock %}
+{% block content %}
+
+<div class="card">
+  <a href="/tickets/{{ guild_id }}/closed" style="color:var(--muted,#9aa);text-decoration:none;">← Înapoi la tickete închise</a>
+  <h3 style="margin-top:10px;">🎫 Ticket #{{ t.number }} — {{ t.type_label }}</h3>
+  <div class="sub" style="line-height:1.8;">
+    <b>Deschis de:</b> {{ t.owner_name }} &nbsp;·&nbsp;
+    <b>Închis de:</b> {{ t.closed_by_name }} &nbsp;·&nbsp;
+    <b>Data închiderii:</b> {{ t.closed_ts|fromts }}<br>
+    {% if t.claimed_by %}<b>Revendicat de:</b> &lt;{{ t.claimed_by }}&gt; &nbsp;·&nbsp;{% endif %}
+    <b>Motiv:</b> {{ t.reason or '(fără motiv)' }}
+  </div>
+</div>
+
+<div class="card">
+  <h3>💬 Conversația ({{ t.messages|length }} mesaje)</h3>
+  {% if not t.messages %}
+    <p class="sub" style="opacity:.7;">Nu s-au salvat mesaje pentru acest ticket.</p>
+  {% else %}
+  <div style="display:flex;flex-direction:column;gap:12px;margin-top:10px;">
+    {% for m in t.messages %}
+    <div style="display:flex;gap:10px;">
+      <div style="flex:1;background:var(--input,#1e2030);border-radius:10px;padding:10px 14px;">
+        <div style="display:flex;justify-content:space-between;gap:10px;margin-bottom:4px;">
+          <b style="color:{% if m.bot %}#5865f2{% else %}var(--text,#fff){% endif %};">{{ m.author }}{% if m.bot %} 🤖{% endif %}</b>
+          <span style="opacity:.5;font-size:12px;white-space:nowrap;">{{ m.ts|isotime }}</span>
+        </div>
+        {% if m.content %}<div style="white-space:pre-wrap;word-break:break-word;">{{ m.content }}</div>{% endif %}
+        {% if m.attachments %}
+          <div style="margin-top:6px;font-size:13px;">
+            {% for a in m.attachments %}📎 <a href="{{ a }}" target="_blank" style="color:#5865f2;">atașament</a>{% if not loop.last %} · {% endif %}{% endfor %}
+          </div>
+        {% endif %}
+        {% if m.embeds and not m.content %}<div style="opacity:.5;font-size:13px;">[{{ m.embeds }} embed]</div>{% endif %}
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

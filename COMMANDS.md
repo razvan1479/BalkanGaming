@@ -129,6 +129,7 @@ Butoanele din ticket (Claim, Închide, Închide cu motiv) apar automat după cum
 | **Bun venit / Rămas bun** | Canal, mesaj, culoare, avatar |
 | **Embed builder** | Embed-uri salvate (+ buton de acces) |
 | **Tickete** | Panou, loguri, tipuri de ticket |
+| **Tickete închise** | Istoricul ticketelor închise + conversația fiecăruia |
 | **Giveaway** | Giveaway-uri instant sau recurente |
 | **Niveluri (XP)** | XP din mesaje, roluri-recompensă, anunțuri la level-up |
 | **Alege jocul** | Butoane de roluri pentru jocuri (multi-rol) |

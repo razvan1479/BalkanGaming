@@ -2603,6 +2603,45 @@ def leveling(guild_id):
                            err=request.args.get("err"))
 
 
+@app.template_filter("fromts")
+def _fromts(ts):
+    import datetime
+    try:
+        return datetime.datetime.fromtimestamp(float(ts)).strftime("%d.%m.%Y %H:%M")
+    except (ValueError, TypeError):
+        return "—"
+
+
+@app.template_filter("isotime")
+def _isotime(s):
+    try:
+        return str(s).replace("T", " ")[:16]
+    except Exception:
+        return s
+
+
+@app.route("/tickets/<guild_id>/closed")
+@guild_required
+def tickets_closed(guild_id):
+    gid = int(guild_id)
+    data = storage.get(gid, "tickets", {}) or {}
+    return render_template("tickets_closed.html", guild_id=guild_id,
+                           archive=data.get("archive", []),
+                           meta=storage.get(gid, "meta", {}), section="tickets")
+
+
+@app.route("/tickets/<guild_id>/closed/<tid>")
+@guild_required
+def ticket_transcript(guild_id, tid):
+    gid = int(guild_id)
+    data = storage.get(gid, "tickets", {}) or {}
+    rec = next((r for r in data.get("archive", []) if str(r.get("id")) == str(tid)), None)
+    if rec is None:
+        return redirect(url_for("tickets_closed", guild_id=guild_id))
+    return render_template("ticket_transcript.html", guild_id=guild_id, t=rec,
+                           meta=storage.get(gid, "meta", {}), section="tickets")
+
+
 # Nume "prietenoase" + iconita pentru cog-urile cunoscute. E DOAR o imbunatatire
 # vizuala — daca adaugi un cog nou care nu e in lista, tot apare automat in
 # dashboard (vezi _humanize_cog_name), doar cu iconita generica 🧩.
