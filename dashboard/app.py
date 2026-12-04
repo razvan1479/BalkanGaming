@@ -2691,6 +2691,23 @@ def backup_import(guild_id):
     return redirect(url_for("backup", guild_id=guild_id, imported=count))
 
 
+@app.route("/logs")
+def logs_page():
+    if "user" not in session:
+        return redirect(url_for("index"))
+    if not _is_true_owner():
+        return "Doar owner-ul botului poate vedea consola.", 403
+    return render_template("logs.html")
+
+
+@app.route("/api/logs")
+def logs_api():
+    if "user" not in session or not _is_true_owner():
+        return jsonify({"lines": []}), 403
+    from utils import logbuffer
+    return jsonify({"lines": logbuffer.get_lines()})
+
+
 @app.template_filter("fromts")
 def _fromts(ts):
     import datetime

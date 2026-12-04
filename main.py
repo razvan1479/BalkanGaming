@@ -14,6 +14,10 @@ logging.basicConfig(
     level=logging.INFO,
     format="%(asctime)s [%(levelname)s] %(name)s: %(message)s",
 )
+# dupa basicConfig: pastram ultimele linii in memorie pentru "consola live" din dashboard
+from utils import logbuffer
+logbuffer.attach()
+
 log = logging.getLogger("bot")
 
 # Intents = ce evenimente primește botul de la Discord.

@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="ro">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Consolă live</title>
+  <style>
+    :root { --bg:#0b0e13; --card:#12161d; --border:#232a31; --text:#e6edf3; --muted:#8b949e; --accent:#4fd1c5; }
+    * { box-sizing:border-box; }
+    body { margin:0; background:var(--bg); color:var(--text); font-family:system-ui,Segoe UI,Roboto,sans-serif; }
+    .top { display:flex; align-items:center; gap:14px; padding:16px 22px; border-bottom:1px solid var(--border); flex-wrap:wrap; }
+    .top a { color:var(--muted); text-decoration:none; font-size:14px; }
+    .top a:hover { color:var(--text); }
+    h1 { font-size:18px; margin:0; }
+    .spacer { flex:1; }
+    .dot { width:9px; height:9px; border-radius:50%; background:#2ecc71; display:inline-block; box-shadow:0 0 8px #2ecc71; }
+    .ctrl { display:flex; align-items:center; gap:8px; font-size:13px; color:var(--muted); cursor:pointer; }
+    .console { margin:18px 22px; background:#000; border:1px solid var(--border); border-radius:12px; padding:14px 16px;
+               height:calc(100vh - 150px); overflow:auto; font-family:"Cascadia Code",Consolas,"Courier New",monospace;
+               font-size:12.5px; line-height:1.7; white-space:pre-wrap; word-break:break-word; }
+    .console .l { color:#c9d1d9; }
+    .console .INFO { color:#9ece6a; }
+    .console .WARNING { color:#e0af68; }
+    .console .ERROR, .console .CRITICAL { color:#f7768e; }
+    .console .time { color:#565f89; }
+    .empty { color:var(--muted); }
+    button.sm { background:var(--card); color:var(--text); border:1px solid var(--border); border-radius:8px; padding:7px 12px; cursor:pointer; font-size:13px; }
+  </style>
+</head>
+<body>
+  <div class="top">
+    <a href="/">← Înapoi</a>
+    <h1>🖥️ Consolă live</h1>
+    <span class="dot" id="dot" title="live"></span>
+    <div class="spacer"></div>
+    <label class="ctrl"><input type="checkbox" id="auto" checked> auto-scroll</label>
+    <button class="sm" id="pause">⏸ Pauză</button>
+    <button class="sm" id="clear">🧹 Curăță ecranul</button>
+  </div>
+
+  <div class="console" id="box"><span class="empty">Se încarcă log-urile...</span></div>
+
+<script>
+  const box = document.getElementById('box');
+  const auto = document.getElementById('auto');
+  const dot = document.getElementById('dot');
+  const pauseBtn = document.getElementById('pause');
+  const clearBtn = document.getElementById('clear');
+  let paused = false;
+  let lastCount = 0;
+
+  function esc(s){ return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+  function levelOf(line){
+    const m = line.match(/\[(INFO|WARNING|ERROR|CRITICAL|DEBUG)\]/);
+    return m ? m[1] : '';
+  }
+  function render(lines){
+    box.innerHTML = lines.map(l => {
+      const lvl = levelOf(l);
+      // coloram timestamp-ul de la inceput
+      const html = esc(l).replace(/^([\d\-:, ]+)/, '<span class="time">$1</span>');
+      return '<div class="l ' + lvl + '">' + html + '</div>';
+    }).join('') || '<span class="empty">(nicio linie încă)</span>';
+    if (auto.checked) box.scrollTop = box.scrollHeight;
+  }
+
+  async function tick(){
+    if (paused) return;
+    try {
+      const r = await fetch('/api/logs', {cache:'no-store'});
+      if (!r.ok) { dot.style.background = '#e0af68'; return; }
+      const d = await r.json();
+      dot.style.background = '#2ecc71';
+      if (d.lines.length !== lastCount) {
+        lastCount = d.lines.length;
+        render(d.lines);
+      }
+    } catch(e) {
+      dot.style.background = '#f7768e';
+    }
+  }
+
+  pauseBtn.onclick = () => {
+    paused = !paused;
+    pauseBtn.textContent = paused ? '▶ Continuă' : '⏸ Pauză';
+    dot.style.background = paused ? '#565f89' : '#2ecc71';
+  };
+  clearBtn.onclick = () => { box.innerHTML = '<span class="empty">(ecran curățat — log-urile reapar la următoarea actualizare)</span>'; lastCount = -1; };
+
+  tick();
+  setInterval(tick, 2000);
+</script>
+</body>
+</html>
