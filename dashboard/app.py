@@ -68,6 +68,25 @@ app.config.update(
     PERMANENT_SESSION_LIFETIME=timedelta(days=30),
 )
 
+# Sesiuni PE SERVER (pe disc), nu in cookie. Fara asta, dupa login datele
+# (userul + lista de servere) intra in cookie; daca userul are multe servere,
+# cookie-ul depaseste limita de 4KB a browserului si e ARUNCAT -> bucla de login.
+# Cu sesiuni pe disc, cookie-ul tine doar un id scurt, deci problema dispare.
+# Plasa de siguranta: daca libraria lipseste, ramanem pe cookie (comportament vechi).
+try:
+    from flask_session import Session as _ServerSession
+    app.config["SESSION_TYPE"] = "filesystem"
+    app.config["SESSION_FILE_DIR"] = os.path.join(
+        os.path.dirname(__file__), "..", "data", "flask_session")
+    app.config["SESSION_PERMANENT"] = True
+    os.makedirs(app.config["SESSION_FILE_DIR"], exist_ok=True)
+    _ServerSession(app)
+    print("[dashboard] sesiuni server-side (filesystem) active")
+except Exception as _sess_err:  # pragma: no cover
+    print(f"[dashboard] Flask-Session indisponibil ({_sess_err}); "
+          "folosesc sesiuni pe cookie (poate da bucla de login daca ai multe servere)",
+          file=sys.stderr)
+
 
 # --- sesiune HTTP cu fix SSL (acelasi ca la bot, pt retele corporate) ---
 class _LaxAdapter(HTTPAdapter):

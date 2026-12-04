@@ -10,3 +10,6 @@ venv/
 data/store.json
 data/store.json.bak
 data/store.json.tmp
+
+# sesiuni dashboard (server-side)
+data/flask_session/
