@@ -511,8 +511,108 @@ def _cpu_percent_delta():
         return 0.0
 
 
+def _cgroup_mem():
+    """(used, total) = memoria REALA alocata containerului (din cgroup), sau None.
+    Pe host-uri cu containere, /proc/meminfo arata RAM-ul masinii gazda, nu limita ta."""
+    # cgroup v2
+    try:
+        with open("/sys/fs/cgroup/memory.max") as f:
+            raw = f.read().strip()
+        if raw != "max":
+            total = int(raw)
+            with open("/sys/fs/cgroup/memory.current") as f:
+                cur = int(f.read().strip())
+            cache = 0  # scadem cache-ul de fisiere (poate fi eliberat) ca "used" sa fie real
+            try:
+                with open("/sys/fs/cgroup/memory.stat") as f:
+                    for line in f:
+                        if line.startswith("inactive_file "):
+                            cache = int(line.split()[1]); break
+            except OSError:
+                pass
+            return max(0, cur - cache), total
+    except (OSError, ValueError):
+        pass
+    # cgroup v1
+    try:
+        with open("/sys/fs/cgroup/memory/memory.limit_in_bytes") as f:
+            total = int(f.read().strip())
+        if total < (1 << 62):  # altfel inseamna "nelimitat"
+            with open("/sys/fs/cgroup/memory/memory.usage_in_bytes") as f:
+                cur = int(f.read().strip())
+            cache = 0
+            try:
+                with open("/sys/fs/cgroup/memory/memory.stat") as f:
+                    for line in f:
+                        if line.startswith("total_inactive_file "):
+                            cache = int(line.split()[1]); break
+            except OSError:
+                pass
+            return max(0, cur - cache), total
+    except (OSError, ValueError):
+        pass
+    return None
+
+
+def _cgroup_cpu_cores():
+    """Nuclee alocate containerului (din quota), sau None (= nelimitat)."""
+    try:  # cgroup v2: "cpu.max" = "<quota> <period>" sau "max <period>"
+        with open("/sys/fs/cgroup/cpu.max") as f:
+            quota, period = f.read().split()
+        if quota != "max" and int(period) > 0:
+            c = int(quota) / int(period)
+            if c > 0:
+                return c
+    except (OSError, ValueError):
+        pass
+    try:  # cgroup v1
+        with open("/sys/fs/cgroup/cpu/cpu.cfs_quota_us") as f:
+            quota = int(f.read().strip())
+        with open("/sys/fs/cgroup/cpu/cpu.cfs_period_us") as f:
+            period = int(f.read().strip())
+        if quota > 0 and period > 0:
+            return quota / period
+    except (OSError, ValueError):
+        pass
+    return None
+
+
+_last_cg_cpu = {"usage": 0.0, "ts": 0.0}
+
+
+def _cgroup_cpu_percent():
+    """Procent CPU al containerului (fata de nucleele alocate), sau None."""
+    import time as _t
+    usage = None
+    try:  # v2
+        with open("/sys/fs/cgroup/cpu.stat") as f:
+            for line in f:
+                if line.startswith("usage_usec "):
+                    usage = int(line.split()[1]); break
+    except OSError:
+        usage = None
+    if usage is None:
+        try:  # v1 (nanosecunde -> microsecunde)
+            with open("/sys/fs/cgroup/cpuacct/cpuacct.usage") as f:
+                usage = int(f.read().strip()) / 1000.0
+        except OSError:
+            return None
+    now = _t.time()
+    pu, pt = _last_cg_cpu["usage"], _last_cg_cpu["ts"]
+    _last_cg_cpu["usage"], _last_cg_cpu["ts"] = usage, now
+    if pt == 0:
+        return None  # prima citire, nu avem delta inca
+    dt = now - pt
+    du = (usage - pu) / 1e6  # microsecunde -> secunde de CPU folosite
+    cores = _cgroup_cpu_cores() or (os.cpu_count() or 1)
+    if dt <= 0 or cores <= 0:
+        return None
+    return round(max(0.0, min(100.0, (du / (dt * cores)) * 100)), 1)
+
+
 def _read_system_stats():
     s = {}
+    _cg = _cgroup_mem()
     try:
         mem = {}
         with open("/proc/meminfo") as f:
@@ -520,11 +620,18 @@ def _read_system_stats():
                 k, _, rest = line.partition(":")
                 if rest:
                     mem[k.strip()] = int(rest.strip().split()[0]) * 1024  # kB -> bytes
-        total = mem.get("MemTotal", 0)
-        avail = mem.get("MemAvailable", mem.get("MemFree", 0))
-        s["mem_total"], s["mem_available"] = total, avail
-        s["mem_used"] = total - avail
-        s["mem_percent"] = round((total - avail) / total * 100, 1) if total else 0
+        if _cg:
+            # memoria REALA a containerului tau (nu a masinii gazda)
+            used, total = _cg
+            s["mem_total"], s["mem_available"] = total, max(0, total - used)
+            s["mem_used"] = used
+            s["mem_percent"] = round(used / total * 100, 1) if total else 0
+        else:
+            total = mem.get("MemTotal", 0)
+            avail = mem.get("MemAvailable", mem.get("MemFree", 0))
+            s["mem_total"], s["mem_available"] = total, avail
+            s["mem_used"] = total - avail
+            s["mem_percent"] = round((total - avail) / total * 100, 1) if total else 0
         swt, swf = mem.get("SwapTotal", 0), mem.get("SwapFree", 0)
         s["swap_total"], s["swap_used"] = swt, swt - swf
         s["swap_percent"] = round((swt - swf) / swt * 100, 1) if swt else 0
@@ -540,13 +647,19 @@ def _read_system_stats():
     except Exception:
         pass
     try:
-        s["cpu_count"] = os.cpu_count() or 1
+        _cores = _cgroup_cpu_cores()  # nucleele TALE alocate (nu ale masinii gazda)
+        if _cores:
+            s["cpu_count"] = round(_cores, 2)
+        else:
+            s["cpu_count"] = os.cpu_count() or 1
         with open("/proc/loadavg") as f:
             la = f.read().split()
         s["load1"], s["load5"], s["load15"] = float(la[0]), float(la[1]), float(la[2])
     except Exception:
         s.setdefault("cpu_count", 1)
-    s["cpu_percent"] = _cpu_percent_delta()
+    # procent CPU: preferam masuratoarea per-container; altfel cadem pe /proc/stat (host)
+    _cgp = _cgroup_cpu_percent()
+    s["cpu_percent"] = _cgp if _cgp is not None else _cpu_percent_delta()
     try:
         with open("/proc/uptime") as f:
             s["uptime"] = float(f.read().split()[0])
