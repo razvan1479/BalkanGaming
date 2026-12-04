@@ -123,6 +123,19 @@
         </div>
       </div>
 
+      <!-- CONSOLA LIVE -->
+      <div class="section-title">📟 Consolă live</div>
+      <div class="card full">
+        <div style="display:flex; align-items:center; gap:12px; margin-bottom:10px; flex-wrap:wrap;">
+          <span class="muted" style="font-size:13px;">Log-urile botului în timp real (ultimele 800 de linii).</span>
+          <span style="flex:1"></span>
+          <label class="muted" style="font-size:13px; display:flex; align-items:center; gap:6px; cursor:pointer;"><input type="checkbox" id="log-auto" checked> auto-scroll</label>
+          <button class="btn ghost" type="button" id="log-pause">⏸ Pauză</button>
+          <button class="btn ghost" type="button" id="log-clear">🧹 Curăță</button>
+        </div>
+        <div id="log-box" style="background:#000; border:1px solid var(--glass-border); border-radius:10px; padding:12px 14px; height:360px; overflow:auto; font-family:Consolas,'Courier New',monospace; font-size:12.5px; line-height:1.7; white-space:pre-wrap; word-break:break-word; color:#c9d1d9;">Se încarcă log-urile...</div>
+      </div>
+
       <!-- VERSIUNE & UPDATE (mutat din pagina Test deploy) -->
       <div class="section-title">🚀 Versiune & Update</div>
 
@@ -232,6 +245,36 @@
       } catch (e) { /* silentios */ }
     }
     tick(); setInterval(tick, 3000);
+
+    // ---- Consolă live ----
+    (function(){
+      const box = $('log-box'), auto = $('log-auto');
+      const pauseBtn = $('log-pause'), clearBtn = $('log-clear');
+      if (!box) return;
+      let paused = false, lastCount = 0;
+      const esc = s => s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+      function lvl(line){ const m = line.match(/\[(INFO|WARNING|ERROR|CRITICAL|DEBUG)\]/); return m ? m[1] : ''; }
+      function col(l){ return l==='ERROR'||l==='CRITICAL' ? '#f7768e' : l==='WARNING' ? '#e0af68' : l==='INFO' ? '#9ece6a' : '#c9d1d9'; }
+      function render(lines){
+        box.innerHTML = lines.map(l => {
+          const html = esc(l).replace(/^([\d\-:, ]+)/, '<span style="color:#565f89">$1</span>');
+          return '<div style="color:'+col(lvl(l))+'">'+html+'</div>';
+        }).join('') || '<span style="color:#8b949e">(nicio linie încă)</span>';
+        if (auto.checked) box.scrollTop = box.scrollHeight;
+      }
+      async function logtick(){
+        if (paused) return;
+        try {
+          const r = await fetch('/api/logs', {cache:'no-store'});
+          if (!r.ok) return;
+          const d = await r.json();
+          if (d.lines.length !== lastCount){ lastCount = d.lines.length; render(d.lines); }
+        } catch(e) {}
+      }
+      pauseBtn.onclick = () => { paused = !paused; pauseBtn.textContent = paused ? '▶ Continuă' : '⏸ Pauză'; };
+      clearBtn.onclick = () => { box.innerHTML = '<span style="color:#8b949e">(ecran curățat)</span>'; lastCount = -1; };
+      logtick(); setInterval(logtick, 2000);
+    })();
   </script>
   {% endif %}
 </body>
