@@ -54,3 +54,4 @@ data/store.json      datele salvate (NU se urcă pe git)
 > Notă: dashboard-ul conține și paginile celorlalte module din Sir Penguin, dar sunt
 > ascunse din meniu pentru că botul ăsta nu are (încă) acele funcții. Se reactivează
 > ușor pe măsură ce adăugăm funcția în bot.
+<!-- test auto-deploy -->
