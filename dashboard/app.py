@@ -28,7 +28,7 @@ import requests
 from requests.adapters import HTTPAdapter
 from dotenv import load_dotenv
 from flask import (Flask, render_template, request, redirect, url_for,
-                   jsonify, session, abort, send_file)
+                   jsonify, session, abort, send_file, Response)
 
 from utils import storage
 from utils import contest_i18n
@@ -2601,6 +2601,75 @@ def leveling(guild_id):
                            meta=storage.get(gid, "meta", {}),
                            section="leveling", saved=request.args.get("saved"),
                            err=request.args.get("err"))
+
+
+# Chei "live" regenerate de bot la pornire — nu le includem in backup
+# (altfel am salva liste de canale/roluri care oricum se resincronizeaza).
+_BACKUP_SKIP_KEYS = {"channels", "roles", "meta", "bot_servers"}
+
+
+@app.route("/backup/<guild_id>")
+@guild_required
+def backup(guild_id):
+    gid = int(guild_id)
+    bucket = storage.get_guild(gid)
+    keys = [k for k in bucket.keys() if k not in _BACKUP_SKIP_KEYS]
+    return render_template("backup.html", guild_id=guild_id, keys=sorted(keys),
+                           meta=storage.get(gid, "meta", {}),
+                           section="backup", imported=request.args.get("imported"),
+                           err=request.args.get("err"))
+
+
+@app.route("/backup/<guild_id>/export")
+@guild_required
+def backup_export(guild_id):
+    import json as _json
+    import datetime
+    gid = int(guild_id)
+    bucket = storage.get_guild(gid)
+    payload = {
+        "_format": "balkan-bot-backup",
+        "_version": 1,
+        "_guild_id": str(gid),
+        "_exported_at": datetime.datetime.utcnow().isoformat() + "Z",
+        "settings": {k: v for k, v in bucket.items() if k not in _BACKUP_SKIP_KEYS},
+    }
+    body = _json.dumps(payload, indent=2, ensure_ascii=False)
+    meta = storage.get(gid, "meta", {})
+    safe = "".join(c if c.isalnum() else "-" for c in (meta.get("name") or str(gid)))[:40].strip("-") or str(gid)
+    stamp = datetime.datetime.now().strftime("%Y%m%d")
+    fname = f"backup-{safe}-{stamp}.json"
+    return Response(body, mimetype="application/json",
+                    headers={"Content-Disposition": f'attachment; filename="{fname}"'})
+
+
+@app.route("/backup/<guild_id>/import", methods=["POST"])
+@guild_required
+def backup_import(guild_id):
+    import json as _json
+    gid = int(guild_id)
+    f = request.files.get("file")
+    if not f or not f.filename:
+        return redirect(url_for("backup", guild_id=guild_id, err="Niciun fișier ales."))
+    try:
+        payload = _json.loads(f.read().decode("utf-8"))
+    except (ValueError, UnicodeDecodeError):
+        return redirect(url_for("backup", guild_id=guild_id, err="Fișierul nu e un backup valid (JSON stricat)."))
+
+    # acceptam fie formatul nostru {settings:{...}}, fie un store.json brut al unui guild
+    settings = payload.get("settings") if isinstance(payload, dict) else None
+    if settings is None and isinstance(payload, dict):
+        settings = {k: v for k, v in payload.items() if not k.startswith("_")}
+    if not isinstance(settings, dict) or not settings:
+        return redirect(url_for("backup", guild_id=guild_id, err="Fișierul nu conține setări."))
+
+    count = 0
+    for key, value in settings.items():
+        if key in _BACKUP_SKIP_KEYS:
+            continue
+        storage.set(gid, key, value)
+        count += 1
+    return redirect(url_for("backup", guild_id=guild_id, imported=count))
 
 
 @app.template_filter("fromts")

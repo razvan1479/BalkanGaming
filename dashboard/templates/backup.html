@@ -1,0 +1,61 @@
+{% extends "base.html" %}
+{% block title %}Backup setări · {{ meta.get('name','Server') }}{% endblock %}
+
+{% block extra_style %}
+  .panel { background:var(--card); border:1px solid var(--glass-border); border-radius:14px; padding:24px; margin-bottom:20px; }
+  .panel h3 { margin:0 0 4px; font-size:17px; }
+  .panel .desc { color:var(--muted); font-size:13px; margin:0 0 18px; line-height:1.6; }
+  .bigbtn { display:inline-flex; align-items:center; gap:10px; background:var(--accent); color:#0d1013; border:none; padding:14px 24px; border-radius:10px; font-weight:700; cursor:pointer; font-size:15px; text-decoration:none; }
+  .bigbtn.ghost { background:transparent; color:var(--text); border:1px solid var(--glass-border); }
+  input[type=file]{ color:var(--text); font-size:14px; }
+  .keys { display:flex; flex-wrap:wrap; gap:8px; margin-top:10px; }
+  .keys span { background:var(--input); border:1px solid var(--glass-border); border-radius:999px; padding:4px 12px; font-size:12px; color:var(--muted); }
+  .warn { background:#3a2a16; border:1px solid #5a4422; color:#f0c674; border-radius:10px; padding:12px 16px; font-size:13px; margin-top:14px; }
+{% endblock %}
+
+{% block content %}
+{% if imported %}<div class="saved">✓ Import reușit — am restaurat {{ imported }} setări. Reîncarcă paginile ca să le vezi.</div>{% endif %}
+{% if err %}<div class="saved" style="background:#3a1620;color:#ff9b9b;border-color:#5a2230;">⚠️ {{ err }}</div>{% endif %}
+
+<h2 style="margin:0 0 6px;">💾 Backup setări</h2>
+<p style="color:var(--muted);margin:0 0 22px;">Salvează toate setările serverului într-un fișier și restaurează-le oricând — perfect când muți botul pe alt cont/host.</p>
+
+<div class="panel">
+  <h3>⬇️ Export (descarcă setările)</h3>
+  <p class="desc">Descarci un fișier cu toate configurările acestui server (welcome, tickete, embed-uri, giveaway, niveluri, invite, permisiuni...). Păstrează-l la loc sigur.</p>
+  <a class="bigbtn" href="/backup/{{ guild_id }}/export">⬇️ Descarcă backup</a>
+
+  {% if keys %}
+  <p class="desc" style="margin:18px 0 0;">Ce se salvează acum:</p>
+  <div class="keys">
+    {% for k in keys %}<span>{{ k }}</span>{% endfor %}
+  </div>
+  {% else %}
+  <p class="warn" style="margin-top:18px;">Încă n-ai nicio setare salvată pe acest server. Configurează câteva lucruri în dashboard, apoi fă backup.</p>
+  {% endif %}
+</div>
+
+<div class="panel">
+  <h3>⬆️ Import (restaurează setările)</h3>
+  <p class="desc">Urci un fișier de backup și setările se aplică pe acest server. Folosește asta pe contul/hostul nou ca să continui de unde ai rămas.</p>
+
+  <form method="POST" action="/backup/{{ guild_id }}/import" enctype="multipart/form-data" style="display:flex;gap:14px;align-items:center;flex-wrap:wrap;">
+    <input type="file" name="file" accept=".json,application/json" required>
+    <button class="bigbtn ghost" type="submit">⬆️ Importă backup</button>
+  </form>
+
+  <div class="warn">
+    ⚠️ Importul <b>suprascrie</b> setările curente ale acestui server cu cele din fișier. Datele „live" (lista de canale și roluri) nu sunt afectate — se resincronizează singure de la bot.
+  </div>
+</div>
+
+<div class="panel">
+  <h3>🔁 Cum muți botul pe alt cont, fără să pierzi nimic</h3>
+  <ol style="color:var(--muted);font-size:13px;line-height:2;margin:0;padding-left:20px;">
+    <li>Aici, pe contul vechi → <b>Descarcă backup</b>.</li>
+    <li>Pe contul nou: pornești botul (cu variabilele de mediu + <code>run.py</code> ca startup).</li>
+    <li>Pe dashboard-ul contului nou → pagina asta → <b>Importă backup</b> (fișierul descărcat).</li>
+    <li>Gata — toate setările revin exact cum erau.</li>
+  </ol>
+</div>
+{% endblock %}
