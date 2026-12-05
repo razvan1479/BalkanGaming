@@ -1,0 +1,80 @@
+{% extends "base.html" %}
+{% block title %}Listă +1 · {{ meta.get('name','Server') }}{% endblock %}
+
+{% block extra_style %}
+  .panel { background:var(--card); border:1px solid var(--glass-border); border-radius:14px; padding:24px; margin-bottom:20px; }
+  .panel h3 { margin:0 0 4px; font-size:17px; }
+  .panel .desc { color:var(--muted); font-size:13px; margin:0 0 18px; line-height:1.6; }
+  label { display:block; font-weight:600; margin:16px 0 8px; font-size:12px; text-transform:uppercase; letter-spacing:.4px; color:var(--muted); }
+  label:first-of-type { margin-top:0; }
+  input[type=text], input[type=number] { width:100%; padding:11px; border-radius:8px; border:1px solid var(--glass-border); background:var(--input); color:var(--text); font-size:14px; box-sizing:border-box; }
+  input:focus { outline:none; border-color:var(--accent); }
+  .toggle { display:flex; align-items:flex-start; gap:10px; margin:6px 0; cursor:pointer; font-size:14px; color:var(--text); }
+  .toggle input { margin-top:3px; }
+  .hint { color:var(--muted); font-size:12px; margin:6px 0 0; line-height:1.5; }
+  .hint code { background:var(--input); padding:2px 6px; border-radius:4px; }
+  button.save { background:var(--accent); color:#0d1013; border:none; padding:13px 26px; border-radius:8px; font-weight:700; cursor:pointer; font-size:15px; margin-top:20px; }
+  .how { background:linear-gradient(135deg, rgba(79,209,197,.08), rgba(234,184,106,.06)); border:1px solid var(--glass-border); border-radius:14px; padding:18px 22px; margin-bottom:20px; }
+  .how h3 { margin:0 0 10px; font-size:15px; }
+  .how ol { margin:0; padding-left:20px; color:var(--muted); font-size:13px; line-height:1.9; }
+  .how b, .how code { color:var(--text); }
+  .how code { background:var(--input); padding:2px 6px; border-radius:4px; }
+{% endblock %}
+
+{% block content %}
+{% if saved %}<div class="saved">✓ Salvat!</div>{% endif %}
+
+<h2 style="margin:0 0 6px;">📋 Listă +1 (înscrieri)</h2>
+<p style="color:var(--muted);margin:0 0 20px;">Oamenii se înscriu la o listă scriind <b>+1, +2, +3...</b> în ordine, câte unul de persoană. Botul șterge tot ce nu e corect.</p>
+
+<div class="how">
+  <h3>🧭 Cum se folosește (în Discord)</h3>
+  <ol>
+    <li>Scrii <b>întrebarea</b> în canal (ex. „Cine vine la eveniment? Înscrieți-vă cu +1, +2...").</li>
+    <li>Dai <code>/start</code> → se pornește modul listă. Poți alege canalul cu opțiunea <code>canal</code> (gol = canalul curent).</li>
+    <li>Oamenii scriu <code>+1</code>, apoi altul <code>+2</code>, etc. — <b>în ordine</b>, fiecare o singură dată. Restul se șterge.</li>
+    <li>Când se atinge numărul maxim, <b>modul se oprește automat</b> și botul postează <b>lista finală</b> cu cine s-a înscris (chat normal din nou).</li>
+    <li>Sau dai <code>/stop</code> oricând — dar <b>doar cine a pornit lista</b> o poate opri (dacă iese de pe server, o poate opri oricine din staff).</li>
+  </ol>
+</div>
+
+<form method="POST">
+  <div class="panel">
+    <h3>⚙️ Setări</h3>
+    <p class="desc">Configurezi până la cât merge lista și cum se comportă botul.</p>
+
+    <label>Până la ce număr merge lista</label>
+    <input type="number" name="max" min="1" max="100" value="{{ cfg.get('max',10) }}" style="max-width:160px;">
+    <p class="hint">Implicit 10. Peste acest număr nu mai e niciun înscris valid, până dai <code>/stop</code>.</p>
+
+    <label class="toggle" style="margin-top:20px;font-size:14px;">
+      <input type="checkbox" name="delete_others" {% if cfg.get('delete_others', True) %}checked{% endif %}>
+      <span>Șterge automat tot ce nu e numărul corect la rând <span style="color:var(--muted);">(chat normal, numere greșite, dubluri). Debifat = nu șterge nimic, doar ține numărătoarea.</span></span>
+    </label>
+
+    <label class="toggle" style="margin-top:20px;font-size:14px;">
+      <input type="checkbox" name="show_help" {% if cfg.get('show_help', True) %}checked{% endif %}>
+      <span>Când cineva greșește, trimite o atenționare scurtă care-i zice ce să scrie <span style="color:var(--muted);">(se autoșterge)</span></span>
+    </label>
+
+    <label>Cât timp rămâne atenționarea (secunde)</label>
+    <input type="number" name="help_seconds" min="2" max="30" value="{{ cfg.get('help_seconds',5) }}" style="max-width:160px;">
+    <p class="hint">Implicit 5 secunde. Mesajul de ajutor dispare singur după acest timp.</p>
+
+    <label style="margin-top:20px;">Mesaj când lista e completă (opțional)</label>
+    <input type="text" name="full_message" value="{{ cfg.get('full_message','') }}" placeholder="✅ Lista e completă — 10/10 înscriși!">
+    <p class="hint">Botul îl trimite în canal când s-a atins numărul maxim. Gol = mesaj implicit.</p>
+  </div>
+
+  <button class="save" type="submit">💾 Salvează</button>
+</form>
+
+<div class="panel" style="margin-top:4px;">
+  <h3>⚠️ De știut</h3>
+  <p class="desc" style="margin:0;line-height:1.7;">
+    • Scrie întrebarea <b>înainte</b> de <code>/start</code> — după start, orice mesaj nou care nu e <code>+N</code> corect se șterge (inclusiv al tău).<br>
+    • Botul are nevoie de permisiunea <b>Manage Messages</b> în canal ca să poată șterge.<br>
+    • Comenzile <code>/start</code> și <code>/stop</code> le pot folosi doar cei cu acces de management (owner / admin / rol din Permisiuni).
+  </p>
+</div>
+{% endblock %}

@@ -2804,6 +2804,25 @@ def backup_import(guild_id):
     return redirect(url_for("backup", guild_id=guild_id, imported=count))
 
 
+@app.route("/pluslist/<guild_id>", methods=["GET", "POST"])
+@guild_required
+def pluslist(guild_id):
+    gid = int(guild_id)
+    if request.method == "POST":
+        cfg = storage.get(gid, "pluslist", {}) or {}
+        cfg["max"] = max(1, min(100, _to_int(request.form.get("max")) or 10))
+        cfg["delete_others"] = request.form.get("delete_others") == "on"
+        cfg["full_message"] = request.form.get("full_message", "").strip()
+        cfg["show_help"] = request.form.get("show_help") == "on"
+        cfg["help_seconds"] = max(2, min(30, _to_int(request.form.get("help_seconds")) or 5))
+        storage.set(gid, "pluslist", cfg)
+        return redirect(url_for("pluslist", guild_id=guild_id, saved=1))
+    cfg = storage.get(gid, "pluslist", {}) or {}
+    return render_template("pluslist.html", guild_id=guild_id, cfg=cfg,
+                           meta=storage.get(gid, "meta", {}),
+                           section="pluslist", saved=request.args.get("saved"))
+
+
 @app.route("/logs")
 def logs_page():
     if "user" not in session:
@@ -2875,6 +2894,7 @@ _COG_LABELS = {
     "AutoMod": ("🚫", "Automod"),
     "Giveaway": ("🎁", "Giveaway"),
     "Leveling": ("⭐", "Niveluri (XP)"),
+    "PlusList": ("📋", "Listă +1"),
     "Notifications": ("🔔", "Notificări"),
     "NewAccounts": ("🆕", "Conturi noi"),
     "Cleanup": ("🧹", "Curățare mesaje"),
