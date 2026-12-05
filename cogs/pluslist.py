@@ -66,8 +66,20 @@ class PlusList(commands.Cog):
     @app_commands.describe(canal="Canalul unde pornești lista (gol = canalul curent)")
     @bot_access()
     async def start(self, interaction: discord.Interaction, canal: discord.TextChannel = None):
-        target = canal or interaction.channel
         cfg = _cfg(interaction.guild_id)
+        # Prioritate: canalul din comandă > canalul din dashboard > canalul curent.
+        target = canal
+        if target is None:
+            saved_id = cfg.get("channel_id")
+            if saved_id:
+                try:
+                    ch = interaction.guild.get_channel(int(saved_id))
+                    if isinstance(ch, discord.TextChannel):
+                        target = ch
+                except (ValueError, TypeError):
+                    pass
+        if target is None:
+            target = interaction.channel
         mx = int(cfg.get("max", 10))
         active = _active(interaction.guild_id)
         active[str(target.id)] = {

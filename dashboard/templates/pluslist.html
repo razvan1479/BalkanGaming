@@ -7,8 +7,8 @@
   .panel .desc { color:var(--muted); font-size:13px; margin:0 0 18px; line-height:1.6; }
   label { display:block; font-weight:600; margin:16px 0 8px; font-size:12px; text-transform:uppercase; letter-spacing:.4px; color:var(--muted); }
   label:first-of-type { margin-top:0; }
-  input[type=text], input[type=number] { width:100%; padding:11px; border-radius:8px; border:1px solid var(--glass-border); background:var(--input); color:var(--text); font-size:14px; box-sizing:border-box; }
-  input:focus { outline:none; border-color:var(--accent); }
+  input[type=text], input[type=number], select { width:100%; padding:11px; border-radius:8px; border:1px solid var(--glass-border); background:var(--input); color:var(--text); font-size:14px; box-sizing:border-box; }
+  input:focus, select:focus { outline:none; border-color:var(--accent); }
   .toggle { display:flex; align-items:flex-start; gap:10px; margin:6px 0; cursor:pointer; font-size:14px; color:var(--text); }
   .toggle input { margin-top:3px; }
   .hint { color:var(--muted); font-size:12px; margin:6px 0 0; line-height:1.5; }
@@ -31,7 +31,7 @@
   <h3>🧭 Cum se folosește (în Discord)</h3>
   <ol>
     <li>Scrii <b>întrebarea</b> în canal (ex. „Cine vine la eveniment? Înscrieți-vă cu +1, +2...").</li>
-    <li>Dai <code>/start</code> → se pornește modul listă. Poți alege canalul cu opțiunea <code>canal</code> (gol = canalul curent).</li>
+    <li>Dai <code>/start</code> → se pornește modul listă. Canalul vine din setarea de mai jos (sau canalul curent dacă e gol); îl poți suprascrie oricând cu opțiunea <code>canal</code> din comandă.</li>
     <li>Oamenii scriu <code>+1</code>, apoi altul <code>+2</code>, etc. — <b>în ordine</b>, fiecare o singură dată. Restul se șterge.</li>
     <li>Când se atinge numărul maxim, <b>modul se oprește automat</b> și botul postează <b>lista finală</b> cu cine s-a înscris (chat normal din nou).</li>
     <li>Sau dai <code>/stop</code> oricând — dar <b>doar cine a pornit lista</b> o poate opri (dacă iese de pe server, o poate opri oricine din staff).</li>
@@ -42,6 +42,15 @@
   <div class="panel">
     <h3>⚙️ Setări</h3>
     <p class="desc">Configurezi până la cât merge lista și cum se comportă botul.</p>
+
+    <label>Canal pentru listă</label>
+    <select name="channel_id">
+      <option value="">— canalul în care dai /start —</option>
+      {% for ch in channels %}
+      <option value="{{ ch.id }}" {% if cfg.get('channel_id')|string == ch.id|string %}selected{% endif %}>#{{ ch.name }}</option>
+      {% endfor %}
+    </select>
+    <p class="hint">Dacă alegi un canal aici, <code>/start</code> pornește lista acolo automat, oriunde ai da comanda. Lasă gol ca să pornească în canalul curent. Opțiunea <code>canal</code> din comandă are prioritate dacă o folosești.</p>
 
     <label>Până la ce număr merge lista</label>
     <input type="number" name="max" min="1" max="100" value="{{ cfg.get('max',10) }}" style="max-width:160px;">

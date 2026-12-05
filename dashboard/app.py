@@ -2815,10 +2815,13 @@ def pluslist(guild_id):
         cfg["full_message"] = request.form.get("full_message", "").strip()
         cfg["show_help"] = request.form.get("show_help") == "on"
         cfg["help_seconds"] = max(2, min(30, _to_int(request.form.get("help_seconds")) or 5))
+        cfg["channel_id"] = request.form.get("channel_id", "").strip()
         storage.set(gid, "pluslist", cfg)
         return redirect(url_for("pluslist", guild_id=guild_id, saved=1))
     cfg = storage.get(gid, "pluslist", {}) or {}
+    channels = storage.get(gid, "channels", {}) or {}
     return render_template("pluslist.html", guild_id=guild_id, cfg=cfg,
+                           channels=channels.get("texts", []),
                            meta=storage.get(gid, "meta", {}),
                            section="pluslist", saved=request.args.get("saved"))
 
