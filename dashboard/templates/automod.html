@@ -43,11 +43,27 @@
   .pick-item .u { color:var(--muted); font-size:12px; }
   .pick-item .muted-note { color:var(--muted); font-size:13px; padding:8px 10px; }
   .chip img { width:20px; height:20px; border-radius:50%; margin-right:2px; }
+  .tabs { display:flex; flex-wrap:wrap; gap:8px; margin-bottom:22px; border-bottom:1px solid var(--glass-border); padding-bottom:0; }
+  .tab-btn { background:none; border:none; border-bottom:3px solid transparent; color:var(--muted); font-size:14.5px; font-weight:700; padding:11px 16px; cursor:pointer; font-family:inherit; display:flex; align-items:center; gap:7px; margin-bottom:-1px; border-radius:8px 8px 0 0; }
+  .tab-btn:hover { color:var(--text); background:rgba(255,255,255,.03); }
+  .tab-btn.active { color:var(--accent); border-bottom-color:var(--accent); }
+  .tab-btn .tcount { background:var(--input); color:var(--muted); font-size:11.5px; font-weight:700; padding:1px 8px; border-radius:20px; }
+  .tab-btn.active .tcount { background:rgba(79,209,197,.15); color:var(--accent); }
+  .tab-pane { display:none; }
+  .tab-pane.active { display:block; }
 {% endblock %}
 
 {% block content %}
   {% if saved %}<div class="saved">✅ Salvat!</div>{% endif %}
 
+  <div class="tabs">
+    <button type="button" class="tab-btn" data-tab="words">🚫 Cuvinte interzise <span class="tcount">{{ words|length }}</span></button>
+    <button type="button" class="tab-btn" data-tab="links">🔗 Anti-link {% if links.get('enabled') %}<span class="tcount" style="background:rgba(34,197,94,.15);color:#4ade80">on</span>{% endif %}</button>
+    <button type="button" class="tab-btn" data-tab="mentions">🙅 Mențiuni {% if mentions.get('enabled') %}<span class="tcount" style="background:rgba(34,197,94,.15);color:#4ade80">on</span>{% endif %}</button>
+    <button type="button" class="tab-btn" data-tab="timeouts">🔇 Timeout-uri{% if timed_out is not none %} <span class="tcount">{{ timed_out|length }}</span>{% endif %}</button>
+  </div>
+
+  <div class="tab-pane" data-pane="words">
   <div class="panel">
     <div class="panel-head">
       <h3>🛡️ Automod — filtru de limbaj
@@ -113,6 +129,9 @@
     </div>
   </div>
 
+  </div><!-- /pane words -->
+
+  <div class="tab-pane" data-pane="links">
   <div class="panel">
     <div class="panel-head">
       <h3>🔗 Anti-link
@@ -200,6 +219,9 @@
     </div>
   </div>
 
+  </div><!-- /pane links -->
+
+  <div class="tab-pane" data-pane="mentions">
   <div class="panel">
     <div class="panel-head">
       <h3>🙅 Persoane protejate de menționat
@@ -320,6 +342,9 @@
     </div>
   </div>
 
+  </div><!-- /pane mentions -->
+
+  <div class="tab-pane" data-pane="timeouts">
   <div class="panel">
     <div class="panel-head">
       <h3>🔇 Persoane cu timeout
@@ -449,6 +474,33 @@
 
       makePicker('prot');
       makePicker('exu');
+    })();
+  </script>
+  </div><!-- /pane timeouts -->
+
+  <script>
+    (function(){
+      var KEY = 'automod_tab';
+      var btns = Array.prototype.slice.call(document.querySelectorAll('.tab-btn'));
+      var panes = Array.prototype.slice.call(document.querySelectorAll('.tab-pane'));
+      function show(tab){
+        btns.forEach(function(b){ b.classList.toggle('active', b.dataset.tab === tab); });
+        panes.forEach(function(p){ p.classList.toggle('active', p.dataset.pane === tab); });
+      }
+      btns.forEach(function(b){
+        b.addEventListener('click', function(){
+          try { localStorage.setItem(KEY, b.dataset.tab); } catch(e){}
+          show(b.dataset.tab);
+        });
+      });
+      // dupa salvare / la incarcare: daca e o eroare de cuvant -> mergem la tab-ul Cuvinte;
+      // altfel pastram ultimul tab deschis (sau primul).
+      var start = 'words';
+      {% if werr %}start = 'words';{% else %}
+      try { start = localStorage.getItem(KEY) || 'words'; } catch(e){}
+      {% endif %}
+      if (!panes.some(function(p){ return p.dataset.pane === start; })) start = 'words';
+      show(start);
     })();
   </script>
 {% endblock %}
