@@ -2040,6 +2040,10 @@ def automod_page(guild_id):
             lk["warn_text"] = request.form.get("warn_text", "").strip()
             ws = _to_int(request.form.get("warn_delete_seconds", ""))
             lk["warn_delete_seconds"] = max(1, min(ws or 8, 60))
+            # exceptii (whitelist): linkuri permise, un prefix pe linie
+            raw_allow = request.form.get("allowed_prefixes", "")
+            prefixes = [p.strip() for p in raw_allow.replace(",", "\n").splitlines()]
+            lk["allowed_prefixes"] = [p for p in prefixes if p][:100]
             cfg["links"] = lk
             storage.set(gid, "automod", cfg)
         elif action == "mention_settings":

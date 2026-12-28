@@ -214,6 +214,12 @@
           <input type="text" name="warn_delete_seconds" value="{{ links.get('warn_delete_seconds', 8) }}" placeholder="8">
         </div>
 
+        <div class="field">
+          <label>✅ Excepții — linkuri permise</label>
+          <textarea name="allowed_prefixes" placeholder="https://xplay.gg&#10;exemplu.ro">{{ (links.get('allowed_prefixes') or [])|join('\n') }}</textarea>
+          <p class="sub" style="margin-top:8px">Un prefix pe linie. Orice link care <b>începe cu</b> unul dintre acestea e lăsat în pace (nu se șterge). Ex.: <code>https://xplay.gg</code> permite <code>https://xplay.gg/match/123</code>. Se ignoră <code>http/https</code> și <code>www.</code> la comparație.</p>
+        </div>
+
         <button class="save" type="submit">💾 Salvează</button>
       </form>
     </div>

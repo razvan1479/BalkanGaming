@@ -62,6 +62,26 @@ _LEET = str.maketrans({
 })
 
 
+def _strip_link(s: str) -> str:
+    """Normalizeaza un link/prefix pentru comparatie: litere mici, fara
+    protocol (http/https) si fara www. ca sa putem compara 'incepe cu'."""
+    s = (s or "").strip().lower()
+    s = re.sub(r"^https?://", "", s)
+    s = re.sub(r"^www\.", "", s)
+    return s
+
+
+def _link_allowed(link: str, prefixes) -> bool:
+    """True daca linkul incepe cu unul din prefixele permise (exceptii).
+    Compararea ignora http/https si www. la ambele capete."""
+    l = _strip_link(link)
+    for p in (prefixes or []):
+        pp = _strip_link(p)
+        if pp and l.startswith(pp):
+            return True
+    return False
+
+
 def _normalize(text: str) -> str:
     """Litere mici + inlocuiri leetspeak + scoate tot ce nu e litera/cifra
     (spatii, cratime, puncte etc, des folosite ca sa desparta literele unui
@@ -120,8 +140,16 @@ class AutoMod(commands.Cog):
             if not (role_ids & member_roles):
                 return False  # nu are niciun rol vizat -> il lasam in pace
 
-        if not _LINK_RE.search(message.content or ""):
+        found = _LINK_RE.findall(message.content or "")
+        if not found:
             return False  # nu contine link
+
+        # exceptii (whitelist): linkurile care incep cu un prefix permis
+        # (ex. https://xplay.gg) sunt lasate in pace. Mesajul e incalcare doar
+        # daca are MACAR un link care NU e in lista de exceptii.
+        allowed = lk.get("allowed_prefixes") or []
+        if allowed and all(_link_allowed(link, allowed) for link in found):
+            return False  # toate linkurile sunt permise -> nu facem nimic
 
         # 1) stergem mesajul cu link
         try:
